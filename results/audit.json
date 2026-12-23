@@ -1,0 +1,57 @@
+{
+  "merged": {
+    "train": {
+      "labels": 47260,
+      "misplaced": 10367,
+      "misplaced_ratio": 0.2194
+    },
+    "valid": {
+      "labels": 13456,
+      "misplaced": 2971,
+      "misplaced_ratio": 0.2208
+    },
+    "test": {
+      "labels": 6823,
+      "misplaced": 1529,
+      "misplaced_ratio": 0.2241
+    }
+  },
+  "leakage": {
+    "identical_file": {
+      "valid": 0.11504142766093053,
+      "test": 0.11648631444939529
+    },
+    "same_origin": {
+      "valid": 0.7233906947100064,
+      "test": 0.7326543602800764
+    },
+    "same_photo": {
+      "valid": 0.8884639898024219,
+      "test": 0.875875238701464
+    }
+  },
+  "repair": {
+    "HRIPCB-3": {
+      "images": 1386,
+      "wrong": 608,
+      "wrong_ratio": 0.4387,
+      "median_shift_px_of_wrong": 22.6,
+      "by_split": {
+        "train": 0.4351,
+        "valid": 0.4496,
+        "test": 0.442
+      }
+    },
+    "PKU_Dataset": {
+      "images": 3326,
+      "wrong": 3013,
+      "wrong_ratio": 0.9059,
+      "median_shift_px_of_wrong": 28.8,
+      "by_split": {
+        "train": 0.9045,
+        "valid": 0.913,
+        "test": 0.9214
+      }
+    }
+  }
+}

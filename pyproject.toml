@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pcbyolo"
+version = "2.0.0"
+description = "Nhận dạng lỗi PCB trên dữ liệu đa nguồn: truy nguồn, sửa nhãn, huấn luyện và đánh giá chéo"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pillow", "onnxruntime"]
+
+[project.optional-dependencies]
+data = ["opencv-python", "pyyaml"]
+train = ["ultralytics>=8.4.32", "onnx", "onnxslim", "opencv-python", "pyyaml"]
+figures = ["matplotlib"]
+test = ["pytest", "opencv-python", "pyyaml"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--doctest-modules src/pcbyolo/yolo_io.py tests"
+
+[tool.ruff]
+line-length = 130

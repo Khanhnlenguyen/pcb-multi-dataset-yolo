@@ -1,250 +1,196 @@
 <div align="center">
 
-# 🔍 Nhận dạng lỗi trên bảng mạch điện tử (PCB) bằng YOLO
+# Nhận dạng lỗi PCB trên dữ liệu đa nguồn
 
-**Phát hiện và phân loại 6 loại lỗi PCB trên dữ liệu đa nguồn với YOLOv8, YOLO11 và YOLO26**
+**Bốn bộ dữ liệu, ba thế hệ YOLO, và lỗi nhãn đã giữ chân tất cả**
 
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
-![PyTorch](https://img.shields.io/badge/PyTorch-2.10-EE4C2C?logo=pytorch&logoColor=white)
-![Ultralytics](https://img.shields.io/badge/Ultralytics-8.4.32+-0B23A9)
-![Kaggle](https://img.shields.io/badge/Kaggle-Tesla_T4-20BEFF?logo=kaggle&logoColor=white)
-![Images](https://img.shields.io/badge/D%E1%BB%AF_li%E1%BB%87u-15.694_%E1%BA%A3nh-2EA44F)
+[![Web demo](https://img.shields.io/badge/Web_demo-pcb--multi--dataset.netlify.app-1c3f9f)](https://pcb-multi-dataset.netlify.app)
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
+![Ultralytics](https://img.shields.io/badge/Ultralytics-YOLO11n-0B23A9)
+![ONNX](https://img.shields.io/badge/ONNX_Runtime-Web-005CED?logo=onnx&logoColor=white)
+![Tests](https://img.shields.io/badge/Ki%E1%BB%83m_th%E1%BB%AD-43_%C4%91%E1%BA%A1t-2EA44F)
 
-Báo cáo giữa kỳ môn **Học sâu** · Nhóm 8 · Lớp DHKHMT19A<br>
-Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp TP. Hồ Chí Minh (IUH)
-
-[Kết quả](#-kết-quả) · [Dữ liệu](#-dữ-liệu) · [Cách chạy](#-cách-chạy) · [Báo cáo PDF](report/Nhom8_BaoCaoGiuaKy.pdf)
+[**Mở web demo**](https://pcb-multi-dataset.netlify.app) · [Kết quả](#kết-quả) · [Kiểm toán dữ liệu](docs/KIEM_TOAN_DU_LIEU.md) · [Chạy lại](#chạy-lại) · [Bài giữa kỳ](docs/BAI_GIUA_KY.md)
 
 </div>
 
-<table>
-  <tr>
-    <td width="50%"><img src="assets/deeppcb_ground_truth.jpg" alt="Nhãn gốc trên ảnh DeepPCB"></td>
-    <td width="50%"><img src="assets/deeppcb_predictions.jpg" alt="Dự đoán của mô hình trên cùng các ảnh"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Nhãn gốc</b></td>
-    <td align="center"><b>Mô hình dự đoán</b> (kèm độ tin cậy)</td>
-  </tr>
-</table>
+![Nhãn gốc lệch khỏi lỗi, nhãn đã sửa nằm đúng chỗ](docs/figures/label_repair.jpg)
 
-<p align="center"><i>Ảnh minh họa lấy từ lần huấn luyện riêng trên DeepPCB-5.</i></p>
+Dự án phát hiện và phân loại sáu loại lỗi trên ảnh bo mạch in (PCB). Bài giữa kỳ môn Học sâu đã gộp bốn bộ dữ liệu, huấn luyện YOLOv8m, YOLO11x và YOLO26m, và dừng ở mAP@50 = 0,80. Phiên bản này tìm ra vì sao, sửa nguyên nhân, rồi đưa kết quả lên web.
 
-## 📖 Giới thiệu
+## Ba phát hiện
 
-Lỗi phát sinh khi sản xuất bo mạch in như thiếu lỗ, đứt mạch hay chập mạch ảnh hưởng trực tiếp đến hoạt động của thiết bị. Kiểm tra bằng mắt thì tốn thời gian và phụ thuộc vào kinh nghiệm. Dự án xây dựng mô hình phát hiện đối tượng: đầu vào là ảnh PCB, đầu ra là **vị trí** (bounding box) và **loại lỗi**.
+1. **Nhãn nằm sai chỗ.** 91% ảnh của PKU_Dataset và 44% ảnh của HRIPCB-3 có khung lệch khỏi lỗi: ảnh bị xoay mà nhãn không xoay theo. 22% khung trong tập validation cũ bị như vậy, nên các dự đoán đúng chỉ có thể đạt recall tối đa 78%. YOLO26m đã đạt 73,4%.
+2. **Bốn bộ dữ liệu chỉ có hai nguồn ảnh.** HRIPCB-3, PKU_Dataset và PCB-Defect-Detection-2 cùng lấy từ 693 tấm ảnh của mười bo mạch. Chia tập ngẫu nhiên khiến 89% ảnh validation có ảnh cùng gốc trong tập huấn luyện.
+3. **Mô hình chỉ dùng được trên loại ảnh nó từng học.** Học từ ảnh cả bo rồi thử trên ảnh đen trắng, mAP@50 gần bằng 0. Trên bo nền vàng của một bộ dữ liệu ngoài, cả bốn mô hình đầu đều trượt. Học thêm từ 161 ảnh của loại bo đó đưa mAP@50 từ 0,00 lên 0,62.
 
-Nhóm gộp bốn bộ dữ liệu công khai, chuẩn hóa về cùng 6 lớp, rồi so sánh ba thế hệ YOLO khi huấn luyện trên từng bộ và trên bộ gộp.
+Cách kiểm chứng từng điều nằm trong [báo cáo kiểm toán dữ liệu](docs/KIEM_TOAN_DU_LIEU.md).
 
-**Kết quả chính:** YOLO26m đạt **mAP@50 = 0,800** trên tập validation của bộ gộp, cao nhất trong ba mô hình và cũng có ít tham số nhất (20,4 triệu).
+## Kết quả
 
-### Sáu loại lỗi
+### Sửa nhãn
 
-| ID | Lớp | Ý nghĩa |
-|:--:|---|---|
-| 0 | `missing_hole` | Thiếu lỗ |
-| 1 | `mouse_bite` | Răng cưa (mép đường mạch bị khuyết) |
-| 2 | `open_circuit` | Đứt mạch |
-| 3 | `short` | Chập mạch |
-| 4 | `spur` | Gai nhọn |
-| 5 | `spurious_copper` | Đồng dư |
+Hai mô hình YOLO11n giống hệt nhau, học trên cùng 2.200 ảnh, chỉ khác nhãn. Cả hai được chấm trên 2.160 ảnh cắt từ hai bo mạch chưa từng thấy, với nhãn đã sửa.
 
-## 🔄 Quy trình
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/pcb-multi-dataflow-dark.svg">
-  <img src="assets/pcb-multi-dataflow.svg" alt="Bốn bộ dữ liệu gộp thành 15.694 ảnh, chia 70/20/10, huấn luyện YOLOv8m, YOLO11x, YOLO26m rồi đánh giá" width="100%">
-</picture>
-
-## 📊 Kết quả
-
-### So sánh ba mô hình trên bộ gộp
-
-Tập validation gồm 3.138 ảnh, 13.456 lỗi:
-
-| Mô hình | Precision | Recall | mAP@50 | mAP@50-95 | Tham số | GFLOPs |
-|---|:--:|:--:|:--:|:--:|:--:|:--:|
-| YOLOv8m | – | – | 0,786 | – | 25,8 M | 78,7 |
-| YOLO11x | 0,851 | 0,701 | 0,750 | 0,445 | 56,8 M | 194,4 |
-| 🏆 **YOLO26m** | **0,918** | **0,734** | **0,800** | **0,496** | **20,4 M** | **67,9** |
-
-Trên tập test (1.571 ảnh, 6.823 lỗi), YOLO11x đạt P = 0,868, R = 0,709, mAP@50 = 0,758 và mAP@50-95 = 0,451.
-
-> Dấu "–" là chỉ số không được lưu lại. Kết quả trên tập test của YOLOv8m và YOLO26m cũng chưa được lưu. Ba mô hình dùng cấu hình huấn luyện khác nhau (xem [bảng cấu hình](#cấu-hình-huấn-luyện)), nên bảng này so sánh ba lần huấn luyện cụ thể, không phải so sánh thuần kiến trúc.
-
-### YOLO26m theo từng lớp
-
-| Lớp | Precision | Recall | mAP@50 | mAP@50-95 |
+| Học từ | Precision | Recall | mAP@50 | mAP@50-95 |
 |---|:--:|:--:|:--:|:--:|
-| `missing_hole` | 0,900 | 0,702 | 0,769 | 0,493 |
-| `mouse_bite` | 0,927 | 0,753 | 0,821 | 0,495 |
-| `open_circuit` | 0,936 | 0,775 | 0,819 | 0,491 |
-| `short` | 0,899 | 0,747 | 0,820 | 0,483 |
-| `spur` | 0,924 | 0,716 | 0,779 | 0,479 |
-| `spurious_copper` | 0,924 | 0,711 | 0,790 | 0,538 |
+| Nhãn gốc | 0,758 | 0,429 | 0,514 | 0,189 |
+| **Nhãn đã sửa** | **0,621** | **0,831** | **0,794** | **0,336** |
 
-<table>
-  <tr>
-    <td width="50%"><img src="assets/yolo26_pr_curve.png" alt="Đường cong Precision-Recall của YOLO26m"></td>
-    <td width="50%"><img src="assets/yolo26_confusion_matrix.png" alt="Ma trận nhầm lẫn của YOLO26m"></td>
-  </tr>
-  <tr>
-    <td align="center">Đường cong Precision–Recall</td>
-    <td align="center">Ma trận nhầm lẫn</td>
-  </tr>
-</table>
+Recall gần gấp đôi, còn precision ở ngưỡng 25% lại giảm: mô hình học nhãn đúng báo nhiều hơn hẳn, và phần báo thêm có cả báo nhầm. Tính trên mọi ngưỡng, mAP vẫn cao hơn ở cả sáu lớp.
 
-Mô hình hiếm khi nhầm loại lỗi này với loại khác. Sai sót chủ yếu là **bỏ sót**: lỗi thật bị xem là nền (hàng `background`), khớp với việc recall thấp hơn precision. F1 cao nhất là 0,82 tại ngưỡng tin cậy khoảng 0,29.
+![mAP@50 từng lớp trước và sau khi sửa nhãn](docs/figures/ablation.png)
 
-<details>
-<summary><b>Quá trình huấn luyện YOLO26m (55 epoch)</b></summary>
-<br>
-<img src="assets/yolo26_training_curves.png" alt="Loss và chỉ số theo epoch của YOLO26m">
-</details>
+### Đánh giá chéo
 
-<details>
-<summary><b>Biểu đồ của YOLOv8m</b></summary>
-<br>
-<img src="assets/yolov8_training_curves.png" alt="Loss và chỉ số theo epoch của YOLOv8m">
-<img src="assets/yolov8_pr_curve.png" alt="Đường cong Precision-Recall của YOLOv8m">
-<img src="assets/yolov8_confusion_matrix.png" alt="Ma trận nhầm lẫn của YOLOv8m">
-</details>
+Mỗi hàng là một mô hình, mỗi cột là một loại ảnh kiểm tra. Bo dùng để kiểm tra không xuất hiện lúc học. Cột cuối là bo nền vàng của PCB_Defect_Mendeley, loại bo mà ba bộ kia không có.
 
-### Huấn luyện riêng trên từng bộ
+![Ma trận đánh giá chéo](docs/figures/cross_matrix.png)
 
-mAP@50 trên tập validation của chính bộ đó (tối đa 30 epoch; riêng DeepPCB-5 là 6 epoch với YOLOv8m và 20 epoch với YOLO26m):
+So với từng mô hình chuyên, mô hình học cả ba loại ảnh thua 0,03 trên ảnh cả bo, thua 0,05 trên ảnh cận cảnh và hơn 0,04 trên ảnh đen trắng.
 
-| Bộ dữ liệu | YOLOv8m | YOLO26m |
-|---|:--:|:--:|
-| PCB-Defect-Detection-2 | 0,992 | **0,993** |
-| DeepPCB-5 | 0,935 | **0,985** |
-| HRIPCB-3 | **0,586** | 0,569 |
-| PKU_Dataset | **0,037** | 0,031 |
+![Dự đoán của mô hình trên bốn loại ảnh](docs/figures/predictions.jpg)
 
-<p align="center"><img src="assets/yolo26_per_dataset_map50.png" width="75%" alt="mAP50 theo epoch trên bốn bộ dữ liệu"></p>
+### Gặp loại bo lạ
 
-Độ khó giữa các bộ chênh lệch rất lớn: hai bộ gần như đạt tối đa, HRIPCB-3 dừng ở khoảng 0,57–0,59, còn PKU_Dataset hầu như không học được.
+PCB_Defect_Mendeley chụp bo nền vàng, mạch đồng để trần, khác hẳn dữ liệu đã học. Cả bốn mô hình đầu gần như không tìm được lỗi nào: mô hình học ba loại ảnh đạt 0,000.
 
-## 🗂 Dữ liệu
+Cho mô hình đó học thêm 6 epoch, gồm 161 ảnh bo vàng (cắt thành 1.100 ô) trộn với 1.500 ảnh cũ để không quên bài, mất 17 phút trên 2 nhân CPU. mAP@50 trên bo vàng lên **0,616**, còn điểm trên ba loại ảnh cũ giảm nhiều nhất 0,03. Các mẫu bo dùng để kiểm tra không có trong tập huấn luyện.
 
-| Bộ dữ liệu | Ảnh gốc | Xử lý | Ảnh đưa vào bộ gộp |
-|---|--:|---|--:|
-| PKU_Dataset | 3.326 | – | 3.326 |
-| DeepPCB-5 | 3.600 | Nhân bản 1.269 ảnh để cân bằng lớp, tăng cường thêm 1.236 | 6.105 |
-| HRIPCB-3 | 1.386 | – | 1.386 |
-| PCB-Defect-Detection-2 | 5.258 | Bỏ 381 ảnh nhãn rỗng | 4.877 |
-| **Tổng** | **13.570** | | **15.694** |
+Một lớp vẫn yếu là đồng dư, chỉ đạt 0,12. Trên bộ này, đồng dư là những dải dài và mảnh (dài gấp 7 lần bề rộng), và mô hình bỏ sót 33 trên 53 dải.
 
-PCB_Defect_Mendeley (230 ảnh) được giữ riêng, không đưa vào bộ gộp.
-
-| Tập | Ảnh | Số lỗi |
-|---|--:|--:|
-| Train | 10.985 | 47.260 |
-| Validation | 3.138 | 13.456 |
-| Test | 1.571 | 6.823 |
-| **Tổng** | **15.694** | **67.539** |
-
-<p align="center"><img src="assets/class_distribution.png" width="80%" alt="Phân bố số lỗi theo lớp ở ba tập train, validation và test"></p>
+![Cùng một bo nền vàng, trước và sau khi học thêm](docs/figures/adaptation.jpg)
 
 <details>
-<summary><b>Xem ảnh mẫu của bốn bộ dữ liệu</b></summary>
-<br>
-<img src="assets/data_samples.jpg" alt="Ảnh mẫu kèm bounding box của bốn bộ dữ liệu">
+<summary><b>Mô hình <code>adapted</code> theo từng lớp</b></summary>
+
+mAP@50 trên từng loại ảnh kiểm tra:
+
+| Lớp | Ảnh cả bo | Ảnh cận cảnh | Ảnh đen trắng | Bo nền vàng |
+|---|:--:|:--:|:--:|:--:|
+| `missing_hole` | 0,914 | 1,000 | 0,881 | 0,748 |
+| `mouse_bite` | 0,753 | 0,933 | 0,655 | 0,580 |
+| `open_circuit` | 0,848 | 0,959 | 0,768 | 0,833 |
+| `short` | 0,833 | 0,453 | 0,700 | 0,737 |
+| `spur` | 0,792 | 0,865 | 0,621 | 0,679 |
+| `spurious_copper` | 0,330 | 0,865 | 0,850 | 0,120 |
+
 </details>
 
-**Tăng cường dữ liệu:** sau bước nhân bản để cân bằng, DeepPCB-5 được bổ sung ảnh cho hai lớp ít mẫu (`missing_hole`, `spurious_copper`) bằng Albumentations: lật ngang, xoay ±10°, đổi độ sáng và tương phản. Khi huấn luyện, Ultralytics áp dụng thêm mosaic, HSV, scale, translate và lật ngang.
+> Precision và recall tính ở ngưỡng tin cậy 25%, IoU 0,5. Các số này **không so trực tiếp được** với bảng của bài giữa kỳ: tập kiểm tra, nhãn và cách chia đều đã khác.
 
-👉 **Tải dữ liệu:** [Kaggle – pcb-detection-final](https://www.kaggle.com/datasets/20c4a011570a7ab3c67879d361832d2eb299e0bc4f520c5abf4431f361a87656) (khoảng 1,6 GB). Nguồn gốc và giấy phép từng bộ nằm trong [`data/README.md`](data/README.md).
+## Web demo
 
-## 🚀 Cách chạy
+**https://pcb-multi-dataset.netlify.app**
 
-### Trên Kaggle (môi trường nhóm đã dùng)
+- Xem khung nhãn lệch chạy về đúng chỗ trên bốn bo mạch thật.
+- Soi lỗi trên ảnh mẫu hoặc ảnh của bạn. Mô hình chạy ngay trong trình duyệt bằng ONNX Runtime Web, ảnh không gửi đi đâu.
+- So năm mô hình trên cùng một ảnh để thấy mỗi mô hình chỉ giỏi loại ảnh nó từng học.
+- Đọc ma trận đánh giá chéo và biểu đồ tương tác.
 
-1. Tạo notebook mới, bật GPU T4 và thêm bộ dữ liệu ở trên vào phần *Input*.
-2. Tải lên một notebook trong [`notebooks/`](notebooks).
-3. Sửa đường dẫn dữ liệu (`CFG.ROOT` hoặc `target_yaml`) cho khớp với thư mục `FINAL_DATASET` trong `/kaggle/input`.
-4. Chạy lần lượt các cell.
+Chạy trên máy: `python -m http.server -d web 8000`, rồi mở http://localhost:8000.
 
-### Trên máy cá nhân
+## Chạy lại
+
+**Chỉ nhận dạng**, không cần PyTorch:
 
 ```bash
-pip install -r requirements.txt
+pip install -e .
+python -m pcbyolo.detector web/samples/bo-thieu-lo.jpg --out ket_qua.jpg
 ```
-
-Giải nén dữ liệu, sửa `path` trong [`data/data.yaml`](data/data.yaml), rồi huấn luyện:
 
 ```python
-from ultralytics import YOLO
+from PIL import Image
+from pcbyolo.detector import Detector
 
-model = YOLO("yolo26m.pt")
-model.train(data="data/data.yaml", epochs=55, imgsz=512, batch=8, seed=42, patience=25)
-model.val(data="data/data.yaml", split="test", imgsz=512)
+detector = Detector("web/models/adapted.onnx")
+for d in detector(Image.open("anh_pcb.jpg"), conf=0.25, mode="board"):   # "closeup" nếu ảnh chụp cận cảnh
+    print(d.name, round(d.score, 2), d.box)
 ```
 
-Dự đoán trên ảnh mới, thay đường dẫn bằng tệp `best.pt` vừa huấn luyện:
+**Toàn bộ quy trình.** Tải dữ liệu theo [`data/README.md`](data/README.md), rồi:
 
-```python
-model = YOLO("duong/dan/toi/best.pt")
-model.predict("anh_pcb.jpg", conf=0.29, save=True)
+```bash
+pip install -e ".[train,figures]"
+python -m pcbyolo.repair  --raw PCB_DATASET_YOLO --out data/fixed                       # sửa nhãn
+python -m pcbyolo.audit   --final FINAL_DATASET --raw PCB_DATASET_YOLO --fixed data/fixed
+python -m pcbyolo.dataset --raw PCB_DATASET_YOLO --fixed data/fixed --out data/clean    # chia theo bo mạch
+python -m pcbyolo.train   --data data/clean/boards.yaml --name boards --epochs 10       # lặp lại cho từng .yaml
+python -m pcbyolo.report  --clean data/clean --audit results/audit.json                 # xuất ONNX, đánh giá chéo
+python -m pcbyolo.figures
 ```
 
-Trọng số đã huấn luyện không kèm trong repo.
+Mô hình `merged` được khởi tạo từ `boards`, còn `adapted` từ `merged`: thêm `--weights runs/<tên>/weights/best.pt`. Số epoch từng mô hình có trong bảng bên dưới. Có GPU thì nên thử `--weights yolo26m.pt --imgsz 640`. Các mô hình trong repo được huấn luyện trên 2 nhân CPU.
 
-### Khóa API
+**Kiểm thử**
 
-`Download_Data.ipynb` cần khóa Roboflow và Kaggle. Notebook đọc từ biến môi trường `ROBOFLOW_API_KEY` và `KAGGLE_API_TOKEN`; nếu chưa có, notebook sẽ hỏi khi chạy.
+```bash
+pip install -e ".[test]" && pytest
+npm install --no-save onnxruntime-web && node --test tests/detector.test.mjs
+```
 
-### Cấu hình huấn luyện
+## Cách làm
 
-| | YOLOv8m | YOLO11x | YOLO26m |
-|---|:--:|:--:|:--:|
-| Trọng số khởi tạo | `yolov8m.pt` | `yolo11x.pt` | `yolo26m.pt` |
-| Epoch | 50 | 50 | 55 |
-| Kích thước ảnh | 640 | 640 | 512 |
-| Batch | 16 | 8 | 8 |
-| Notebook | [`yolov8.ipynb`](notebooks/yolov8.ipynb) | [`yolov11.ipynb`](notebooks/yolov11.ipynb) | [`yolov26.ipynb`](notebooks/yolov26.ipynb) |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/pipeline-dark.png">
+  <img src="docs/figures/pipeline.png" alt="Sáu bước: truy nguồn, sửa nhãn, chia theo bo, huấn luyện, đánh giá chéo, web demo">
+</picture>
 
-Tất cả chạy trên một GPU Tesla T4 16 GB. YOLO26m mất khoảng 5,7 giờ cho 55 epoch.
+| Mô hình | Học từ | Ảnh | Epoch |
+|---|---|--:|--:|
+| `adapted` | Cả ba loại, thêm bo nền vàng | 2.600 | 6 |
+| `merged` | Cả ba loại ảnh | 6.057 | 10 |
+| `boards` | Ảnh cả bo | 2.200 | 10 |
+| `tiles` | Ảnh cận cảnh | 1.957 | 7 |
+| `deeppcb` | Ảnh đen trắng | 1.900 | 7 |
+| `boards_original_labels` | Ảnh cả bo, nhãn gốc (đối chứng) | 2.200 | 10 |
 
-## 📁 Cấu trúc thư mục
+Mọi mô hình là YOLO11n (2,6 triệu tham số), ảnh vào 320 px. Lỗi PCB rất nhỏ so với cả bo, nên ảnh cả bo được quét bằng các ô chồng nhau rồi gộp bằng NMS. Chi tiết trong [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
+
+## Cấu trúc
 
 ```text
-.
-├── README.md
-├── requirements.txt
-├── notebooks/
-│   ├── Download_Data.ipynb        # Tải dữ liệu, chuẩn hóa nhãn
-│   ├── Check_Data.ipynb           # Kiểm tra, làm sạch, tăng cường, gộp và chia tập
-│   ├── yolov8.ipynb               # Huấn luyện YOLOv8m
-│   ├── yolov11.ipynb              # Huấn luyện YOLO11x và huấn luyện riêng từng bộ
-│   └── yolov26.ipynb              # Huấn luyện YOLO26m
-├── data/                          # Cấu hình và hướng dẫn tải dữ liệu
-├── results/                       # Log và biểu đồ gốc của từng mô hình
-├── report/                        # Báo cáo (PDF, DOCX)
-└── assets/                        # Hình dùng trong README
+├── src/pcbyolo/
+│   ├── repair.py       # phát hiện và sửa nhãn lệch
+│   ├── lineage.py      # truy ảnh về bo mạch gốc
+│   ├── audit.py        # đo rò rỉ và nhãn sai trong bộ gộp cũ
+│   ├── designs.py      # gom ảnh theo mẫu bo
+│   ├── dataset.py      # dựng dữ liệu sạch, chia theo bo
+│   ├── train.py        # huấn luyện
+│   ├── detector.py     # suy luận ONNX, quét từng ô
+│   ├── evaluate.py     # AP, precision, recall
+│   ├── report.py       # xuất mô hình, đánh giá chéo
+│   ├── figures.py      # hình trong docs/figures
+│   └── webassets.py    # ảnh mẫu cho web
+├── web/                # web demo và 5 mô hình ONNX
+├── weights/            # trọng số PyTorch
+├── tests/              # kiểm thử Python và JavaScript
+├── data/               # hướng dẫn tải dữ liệu, nhãn đã sửa
+├── docs/               # kiểm toán dữ liệu, thẻ mô hình, bài giữa kỳ
+├── notebooks/          # notebook gốc của bài giữa kỳ
+├── results/            # log và biểu đồ gốc, kết quả kiểm toán
+├── report/             # báo cáo giữa kỳ (PDF, DOCX)
+└── requirements.txt    # thư viện cho các notebook giữa kỳ
 ```
 
-> `results/results_yolov11.csv` và các biểu đồ trong `results/results_yolov11.docx` thuộc lần huấn luyện riêng trên DeepPCB-5 (13 epoch), không phải trên bộ gộp. Kết quả của YOLO11x trên bộ gộp nằm trong `notebooks/yolov11.ipynb`.
+## Hạn chế
 
-## ⚠️ Hạn chế và hướng phát triển
+- Mô hình là bản nhỏ nhất (YOLO11n), ảnh 320 px, 6–10 epoch trên CPU. Chưa huấn luyện lại YOLO26m trên dữ liệu đã sửa, nên chưa biết mức cao nhất đạt được.
+- Ảnh cả bo chỉ được kiểm tra trên 2 trong 10 bo mạch. Kết quả trên bo khác có thể lệch đi.
+- Trên bo nền vàng, khoảng một nửa cảnh báo ở ngưỡng 25% là báo nhầm. Lớp đồng dư yếu trên cả ảnh cả bo (0,47 với mô hình `boards`) lẫn bo vàng (0,12).
+- Trên ảnh cận cảnh, lớp chập mạch chỉ đạt 0,45 với mô hình `adapted` vì báo nhầm nhiều. 87% số báo nhầm đó nằm sát mép ảnh, nơi chân linh kiện bị cắt ngang nên trông như cầu nối giữa hai đường mạch.
+- Mô hình `merged` khởi tạo từ `boards`, còn `adapted` khởi tạo từ `merged`, nên hai mô hình này được học lâu hơn các mô hình chuyên. Bảng đánh giá chéo cho biết mô hình nào dùng được ở đâu, không phải so sánh trong điều kiện như nhau.
+- Gặp loại bo khác nữa thì vẫn cần học thêm, như đã thấy với bo nền vàng.
 
-- **Bỏ sót lỗi nhỏ.** Recall trên bộ gộp cao nhất mới đạt 0,734. Hướng thử tiếp: tăng độ phân giải đầu vào, huấn luyện đa tỷ lệ.
-- **Chia tập sau khi tăng cường.** Ảnh được nhân bản, tăng cường và gộp trước rồi mới chia ngẫu nhiên, nên các bản sao hoặc biến thể của cùng một ảnh gốc có thể nằm ở cả train lẫn validation/test. Chỉ số trên bộ gộp vì vậy có thể cao hơn thực tế. Cần chia theo ảnh gốc trước khi tăng cường.
-- **PKU_Dataset.** mAP@50 dưới 0,04 ngay trên tập validation của chính nó là bất thường, cần kiểm tra lại ảnh và nhãn của bộ này.
-- **Chưa kiểm thử chéo và độc lập.** Nhóm chưa có số liệu khi huấn luyện trên bộ này rồi đánh giá trên bộ khác, cũng như trên PCB_Defect_Mendeley.
+## Nhóm thực hiện
 
-## 👥 Nhóm thực hiện
+Nhóm 8, lớp DHKHMT19A, Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp TP. Hồ Chí Minh (IUH): Huỳnh Quốc Anh, Trần Quang Hưng, Nguyễn Lê Nguyên Khánh. Giảng viên hướng dẫn: TS. Đặng Thị Phúc.
 
-| Thành viên |
-|---|
-| Huỳnh Quốc Anh |
-| Trần Quang Hưng |
-| Nguyễn Lê Nguyên Khánh |
+## Dữ liệu và giấy phép
 
-**Giảng viên hướng dẫn:** TS. Đặng Thị Phúc
+Ảnh thuộc về tác giả từng bộ dữ liệu, xem [`data/README.md`](data/README.md). Ultralytics YOLO dùng giấy phép AGPL-3.0, áp dụng cho cả trọng số huấn luyện từ đó. ONNX Runtime Web dùng giấy phép MIT, phông Archivo dùng SIL OFL 1.1.
 
-## 📚 Tài liệu tham khảo
-
-1. J. Redmon, S. Divvala, R. Girshick, A. Farhadi, "You Only Look Once: Unified, Real-Time Object Detection", CVPR, 2016.
-2. Ultralytics, [YOLO Documentation](https://docs.ultralytics.com).
-3. S. Tang và cộng sự, [DeepPCB](https://github.com/tangsanli5201/DeepPCB), GitHub.
+1. W. Huang, P. Wei, "A PCB Dataset for Defects Detection and Classification", [arXiv:1901.08204](https://arxiv.org/abs/1901.08204), 2019 (HRIPCB).
+2. S. Tang, F. He, X. Huang, J. Yang, "Online PCB Defect Detector On A New PCB Defect Dataset", [arXiv:1902.06197](https://arxiv.org/abs/1902.06197), 2019 (DeepPCB).
+3. "PCB-defect: An annotated dataset for surface defect detection in printed circuit boards", *Data in Brief*, 2025, [doi:10.1016/j.dib.2025.112296](https://doi.org/10.1016/j.dib.2025.112296) (PCB_Defect_Mendeley).
+4. Ultralytics, [YOLO Documentation](https://docs.ultralytics.com).

@@ -3,22 +3,32 @@ archive/
 archive.zip
 FINAL_DATASET/
 PCB_DATASET_YOLO/
+data/fixed/
+data/clean/
 *.zip
+!data/repaired_labels.zip
 
 # Trọng số và kết quả huấn luyện
 *.pt
 *.onnx
+!weights/*.pt
+!web/models/*.onnx
 runs/
 
 # Khóa bí mật
 .env
 kaggle.json
 
-# Python / Jupyter
+# Python / Jupyter / Node
 __pycache__/
 *.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
 .ipynb_checkpoints/
 .venv/
+node_modules/
+.netlify/
 
 # Hệ điều hành / Office
 Thumbs.db
