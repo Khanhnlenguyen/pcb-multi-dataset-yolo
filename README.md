@@ -51,15 +51,10 @@ Nhóm gộp bốn bộ dữ liệu công khai, chuẩn hóa về cùng 6 lớp, 
 
 ## 🔄 Quy trình
 
-```mermaid
-flowchart LR
-    A[4 bộ dữ liệu<br>từ Roboflow] --> B[Chuẩn hóa nhãn<br>về 6 lớp]
-    B --> C[Làm sạch<br>bỏ 381 ảnh nhãn rỗng]
-    C --> D[Cân bằng và tăng cường<br>DeepPCB-5: 3.600 → 6.105 ảnh]
-    D --> E[Gộp và chia<br>70 / 20 / 10]
-    E --> F[Huấn luyện<br>YOLOv8m · YOLO11x · YOLO26m]
-    F --> G[Đánh giá<br>P · R · mAP]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/pcb-multi-dataflow-dark.svg">
+  <img src="assets/pcb-multi-dataflow.svg" alt="Bốn bộ dữ liệu gộp thành 15.694 ảnh, chia 70/20/10, huấn luyện YOLOv8m, YOLO11x, YOLO26m rồi đánh giá" width="100%">
+</picture>
 
 ## 📊 Kết quả
 
