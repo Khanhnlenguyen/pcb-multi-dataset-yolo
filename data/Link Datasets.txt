@@ -1,0 +1,16 @@
+Báo cáo Giữa kỳ
+Nhóm 8 - Đề tài: NHẬN DẠNG LỖI TRÊN BẢNG MẠCH ĐIỆN TỬ (PCB) SỬ DỤNG CÁC MÔ HÌNH YOLO 
+TRÊN CÁC TẬP DỮ LIỆU ĐA NGUỒN
+Các thành viên:
+	- Nguyễn Lê Nguyên Khánh
+	- Huỳnh Quốc Anh
+	- Trần Quang Hưng
+
+
+- Nguồn dữ liệu: Nhóm tự thu thập tổng hợp được từ Roboflow: 
+	DeepPCB-5
+	HRIPCB-3
+	PCB-Defect-Detection-2
+	PCB_Defect_Mendeley
+	PKU_Dataset
+Link tập dữ liệu tổng hợp: https://www.kaggle.com/datasets/20c4a011570a7ab3c67879d361832d2eb299e0bc4f520c5abf4431f361a87656

@@ -1,0 +1,27 @@
+# Dữ liệu (tải từ Kaggle, xem data/README.md)
+archive/
+archive.zip
+FINAL_DATASET/
+PCB_DATASET_YOLO/
+*.zip
+
+# Trọng số và kết quả huấn luyện
+*.pt
+*.onnx
+runs/
+
+# Khóa bí mật
+.env
+kaggle.json
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+
+# Hệ điều hành / Office
+Thumbs.db
+desktop.ini
+.DS_Store
+~$*

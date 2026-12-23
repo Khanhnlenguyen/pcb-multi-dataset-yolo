@@ -1,0 +1,14 @@
+# Trained with Ultralytics 8.4.32-8.4.33, Python 3.12, PyTorch 2.10.0+cu128
+ultralytics>=8.4.32
+albumentations>=2.0.8
+torchmetrics
+opencv-python
+numpy
+pandas
+matplotlib
+seaborn
+pillow<12
+pyyaml
+tqdm
+roboflow
+kaggle

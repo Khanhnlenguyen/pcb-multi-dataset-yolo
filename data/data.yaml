@@ -1,0 +1,14 @@
+# Sửa "path" thành thư mục FINAL_DATASET trên máy của bạn
+path: ./FINAL_DATASET
+
+train: train/images
+val: valid/images
+test: test/images
+
+names:
+  0: missing_hole
+  1: mouse_bite
+  2: open_circuit
+  3: short
+  4: spur
+  5: spurious_copper
