@@ -37,7 +37,9 @@ function session(name, report) {
 let queue = Promise.resolve();
 self.onmessage = ({ data }) => { queue = queue.then(() => handle(data)); };
 
-async function handle({ id, model, rgba, width, height, conf }) {
+const calibration = fetch(new URL("./models/calibration.json", import.meta.url)).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+
+async function handle({ id, model, rgba, width, height, conf, careful }) {
   const post = (m) => self.postMessage({ id, ...m });
   try {
     const s = await session(model, (p) => post({ type: "load", p }));
@@ -45,12 +47,12 @@ async function handle({ id, model, rgba, width, height, conf }) {
     const output = s.outputNames[0];
     const t0 = performance.now();
     const found = await detect({
-      rgba, width, height, conf,
+      rgba, width, height, conf, careful, thresholds: (await calibration)[model]?.[careful ? "careful" : "fast"],
       run: async (tensor) => {
         const r = await s.run({ [input]: new ort.Tensor("float32", tensor, [1, 3, WINDOW, WINDOW]) });
         return { data: r[output].data, dims: r[output].dims };
       },
-      onProgress: (p) => post({ type: "scan", p }),
+      onWindow: (p, at, seen) => post({ type: "scan", p, at, seen }),
     });
     post({ type: "done", found, ms: performance.now() - t0 });
   } catch (e) {

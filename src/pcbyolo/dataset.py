@@ -19,6 +19,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import yaml
+from PIL import Image
 
 from .classes import NAMES
 from .designs import split_designs
@@ -44,13 +45,18 @@ def split_of(domain: str, board: str) -> str:
     return "train"
 
 
-def crop_labels(labels: np.ndarray, x0: int, y0: int, crop: int, size: int, min_visible: float = 0.6) -> np.ndarray:
-    """Nhãn trong ô cắt; bỏ khung bị cắt mất quá nhiều."""
+LONG = 5  # đồng dư thường là dải dài: còn thấy một mẩu thì vẫn là đồng dư
+
+
+def crop_labels(labels: np.ndarray, x0: int, y0: int, crop: int, size: int, min_visible: float = 0.6,
+                min_visible_long: float | None = None) -> np.ndarray:
+    """Nhãn trong ô cắt; bỏ khung bị cắt mất quá nhiều. ``min_visible_long`` là ngưỡng riêng cho đồng dư."""
     out = []
     for c, x, y, w, h in labels:
         ax, ay, bx, by = (x - w / 2) * size, (y - h / 2) * size, (x + w / 2) * size, (y + h / 2) * size
+        need = min_visible if min_visible_long is None or int(c) != LONG else min_visible_long
         ix0, iy0, ix1, iy1 = max(ax, x0), max(ay, y0), min(bx, x0 + crop), min(by, y0 + crop)
-        if ix1 <= ix0 or iy1 <= iy0 or (ix1 - ix0) * (iy1 - iy0) < min_visible * (bx - ax) * (by - ay):
+        if ix1 <= ix0 or iy1 <= iy0 or (ix1 - ix0) * (iy1 - iy0) < need * (bx - ax) * (by - ay):
             continue
         out.append([c, ((ix0 + ix1) / 2 - x0) / crop, ((iy0 + iy1) / 2 - y0) / crop, (ix1 - ix0) / crop, (iy1 - iy0) / crop])
     return np.array(out, dtype=float).reshape(-1, 5)
@@ -164,6 +170,90 @@ def build_external(raw: Path, out: Path, cap: int = 1100, replay: int = 500, see
     return {"external": counts, "adapted": {"train": len(train)}, "external_source": stats}
 
 
+def build_final(raw: Path, fixed: Path, out: Path, miner: Path, seed: int = 0) -> dict:
+    """Bộ huấn luyện của mô hình cuối: mọi ảnh train của bốn miền, thêm các mẫu khó.
+
+    Khác các bộ trước ở ba điểm: mẩu đồng dư ở mép ô vẫn được gắn nhãn, ảnh bo vàng được cắt thêm ở lưới lệch nửa ô
+    và xoay 90°, và các ô không có lỗi mà mô hình ``miner`` báo nhầm được đưa vào để học lại.
+    """
+    from .detector import Detector
+
+    rng, detector, root = random.Random(seed), Detector(miner, threads=2), out / "final"
+    ids, counts = board_ids(raw), {}
+    shutil.rmtree(root, ignore_errors=True)
+
+    def fooled(tile: np.ndarray) -> bool:
+        return len(detector(Image.fromarray(tile[..., ::-1]), 0.25, "closeup")) > 0
+
+    def keep(domain: str, rows: list, hard: int, easy: int) -> None:
+        """rows: (tên, hàm đọc ô, nhãn, có sạch hoàn toàn không). Giữ mọi ô có lỗi, thêm ô sạch khó và ô sạch thường."""
+        clean = [r for r in rows if r[3]]
+        rng.shuffle(clean)
+        found: dict[bool, list] = {True: [], False: []}
+        for r in clean:
+            if len(found[True]) >= hard and len(found[False]) >= easy:
+                break
+            tile = r[1]()
+            found[fooled(tile)].append((r[0], tile, r[2]))
+        chosen = [(n, load(), lab) for n, load, lab, _ in rows if len(lab)] + found[True][:hard] + found[False][:easy]
+        for name, tile, lab in chosen:
+            _save(root, "train", f"{domain}_{name}", tile, lab)
+        counts[domain] = {"defect": sum(len(r[2]) > 0 for r in rows), "hard": len(found[True][:hard]), "easy": len(found[False][:easy])}
+
+    for domain, folder, variants in (("deeppcb", "DeepPCB-5", 2), ("tiles", "PCB-Defect-Detection-2", 2)):
+        rows = []
+        for o, files in by_origin(raw / folder).items():
+            if split_of(domain, ids[domain][o]) == "train":
+                for i, f in enumerate(files[:variants]):
+                    if domain == "tiles" and i and rng.random() > 0.5:
+                        continue
+                    rows.append((f"{o}_{i}", lambda f=f: cv2.resize(cv2.imread(str(f)), (SIZE, SIZE), interpolation=cv2.INTER_AREA),
+                                 read_labels(label_path(f)), False))
+        keep(domain, rows, 0, 0)
+
+    rows = []
+    for o, files in by_origin(raw / "HRIPCB-3").items():
+        if split_of("boards", ids["boards"][o]) != "train":
+            continue
+        for i, f in enumerate(files):
+            labels = read_labels(fixed / "HRIPCB-3" / f.parent.parent.name / "labels" / f"{f.stem}.txt")
+            for y0 in (0, STRIDE, 2 * STRIDE):
+                for x0 in (0, STRIDE, 2 * STRIDE):
+                    def load(f=f, x0=x0, y0=y0):
+                        return cv2.resize(cv2.imread(str(f))[y0:y0 + CROP, x0:x0 + CROP], (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
+                    rows.append((f"{o}_{i}_{y0}_{x0}", load, crop_labels(labels, x0, y0, CROP, 640, 0.4, 0.15),
+                                 not len(crop_labels(labels, x0, y0, CROP, 640, 0.0))))
+    keep("boards", rows, 900, 300)
+
+    parts, _ = split_designs(raw / "PCB_Defect_Mendeley")
+    for split in ("train", "valid"):
+        rows = []
+        for f in parts[split]:
+            im, labels = cv2.imread(str(f)), read_labels(label_path(f))
+            w, h = target_size(im.shape[1], im.shape[0], "board")
+            im = cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA)
+            for turned in (False, True) if split == "train" else (False,):
+                if turned:  # chuyển vị ảnh: cùng bo, đường ngang thành đường dọc, lưới cắt lệch nửa ô
+                    im, labels, w, h = im.transpose(1, 0, 2).copy(), labels[:, [0, 2, 1, 4, 3]], h, w
+                px, shift = labels * [1, w, h, w, h], WINDOW // 2 - 40 if turned else 0
+                for y0 in window_starts(h - shift):
+                    for x0 in window_starts(w - shift):
+                        x, y = x0 + shift, y0 + shift
+                        rows.append((f"{f.stem}_{int(turned)}_{y}_{x}", lambda im=im, x=x, y=y: im[y:y + WINDOW, x:x + WINDOW],
+                                     crop_labels(px, x, y, WINDOW, 1, 0.4, 0.15), not len(crop_labels(px, x, y, WINDOW, 1, 0.0))))
+        if split == "train":
+            keep("external", rows, 600, 200)
+        else:
+            for name, load, lab, _ in rows:
+                if len(lab) or rng.random() < 0.2:
+                    _save(root, "valid", f"external_{name}", load(), lab)
+    val = ["final/valid/images", "deeppcb/valid/images", "tiles/valid/images", "boards/valid/images"]
+    cfg = {"path": str(out.resolve()), "train": "final/train/images", "val": val, "names": dict(enumerate(NAMES))}
+    (out / "final.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
+    counts["train"] = len(list((root / "train" / "images").glob("*.jpg")))
+    return {"final": counts}
+
+
 def _tile(out: Path, f: Path, name: str, x0: int, y0: int, good: np.ndarray, given: np.ndarray, split: str) -> None:
     im = cv2.resize(cv2.imread(str(f))[y0:y0 + CROP, x0:x0 + CROP], (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
     _save(out / "boards", split, name, im, good)
@@ -179,7 +269,13 @@ def main() -> None:
     ap.add_argument("--deeppcb", type=int, default=100000, help="số ảnh train tối đa")
     ap.add_argument("--boards", type=int, default=100000)
     ap.add_argument("--tiles", type=int, default=100000)
+    ap.add_argument("--miner", type=Path, help="mô hình ONNX để tìm mẫu khó; nếu có thì chỉ dựng bộ của mô hình cuối")
     a = ap.parse_args()
+    if a.miner:
+        counts = json.loads((a.out / "counts.json").read_text()) | build_final(a.raw, a.fixed, a.out, a.miner)
+        (a.out / "counts.json").write_text(json.dumps(counts, indent=2))
+        print(json.dumps(counts["final"], indent=2))
+        return
     counts = build(a.raw, a.fixed, a.out, {"deeppcb": a.deeppcb, "boards": a.boards, "tiles": a.tiles})
     counts |= build_external(a.raw, a.out)
     (a.out / "counts.json").write_text(json.dumps(counts, indent=2))

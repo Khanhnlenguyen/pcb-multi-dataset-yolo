@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
-import { compare, decode, detect, nms, targetSize, tileTensor, WINDOW, windowStarts } from "../web/detector.mjs";
+import { calibrate, compare, decode, detect, fuse, nms, stitch, targetSize, tileTensor, WINDOW, windowStarts } from "../web/detector.mjs";
 
 const at = (p) => new URL(p, import.meta.url);
 
@@ -49,23 +49,54 @@ test("đối chiếu với nhãn thật", () => {
   assert.deepEqual(r.marked.map((m) => m.correct), [true, false, false]);
 });
 
-const fixture = at("./fixtures/parity.json");
-test("khớp với bản Python trên ảnh thật", { skip: !existsSync(fixture) && "chưa có dữ liệu đối chiếu" }, async (t) => {
-  let ort;
-  try { ort = await import("onnxruntime-web/wasm"); } catch { t.skip("chưa cài onnxruntime-web"); return; }
-  ort.env.wasm.numThreads = 1;
-  const { width, height, boxes } = JSON.parse(readFileSync(fixture));
-  const rgba = new Uint8ClampedArray(gunzipSync(readFileSync(at("./fixtures/parity.rgba.gz"))));
-  const s = await ort.InferenceSession.create(readFileSync(at("../web/models/adapted.onnx")));
-  const found = await detect({
-    rgba, width, height, conf: 0.25,
-    run: async (x) => { const r = await s.run({ [s.inputNames[0]]: new ort.Tensor("float32", x, [1, 3, WINDOW, WINDOW]) }); return r[s.outputNames[0]]; },
-  });
-  assert.equal(found.length, boxes.length);
-  found.sort((a, b) => b.score - a.score).forEach((f, i) => {
-    const [x1, y1, x2, y2, score, cls] = boxes[i];
-    assert.equal(f.cls, cls);
-    assert.ok(Math.abs(f.score - score) < 0.01, `điểm ${f.score} và ${score}`);
-    for (const [a, b] of [[f.x1 * width, x1], [f.y1 * height, y1], [f.x2 * width, x2], [f.y2 * height, y2]]) assert.ok(Math.abs(a - b) < 1);
-  });
+test("nối dải đồng bị hai ô cắt đôi, không nối hai lỗi khác nhau", () => {
+  const top = { x1: 100, y1: 180, x2: 116, y2: 320, score: 0.8, cls: 5, cut: [false, false, false, true] };
+  const bottom = { x1: 101, y1: 240, x2: 117, y2: 430, score: 0.6, cls: 5, cut: [false, true, false, false] };
+  const [one, ...rest] = stitch([top, bottom]);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([one.x1, one.y1, one.x2, one.y2, one.score], [100, 180, 117, 430, 0.8]);
+  assert.equal(stitch([top, { ...bottom, cls: 4 }]).length, 2);
+  assert.equal(stitch([top, { ...bottom, x1: 140, x2: 156 }]).length, 2);
 });
+
+test("bỏ phiếu: lỗi thấy ở mọi lượt giữ điểm, lỗi thấy một lượt bị trừ", () => {
+  const b = (x, score) => ({ x1: x, y1: 0, x2: x + 10, y2: 10, score, cls: 0 });
+  const out = fuse([[b(0, 0.8)], [b(1, 0.8)], [b(0, 0.8), b(50, 0.8)], [b(1, 0.8)]]).sort((p, q) => q.score - p.score);
+  assert.equal(out.length, 2);
+  assert.ok(Math.abs(out[0].score - 0.8) < 1e-9 && Math.abs(out[0].x1 - 0.5) < 1e-9);
+  assert.ok(Math.abs(out[1].score - 0.2) < 1e-9);
+});
+
+test("hiệu chỉnh đưa ngưỡng của từng lớp về 0,5 và giữ thứ tự", () => {
+  const t = [0.2, 0.6];
+  assert.equal(calibrate(0.2, 0, t), 0.5);
+  assert.equal(calibrate(0.6, 1, t), 0.5);
+  assert.equal(calibrate(1, 0, t), 1);
+  assert.ok(calibrate(0.1, 0, t) < calibrate(0.15, 0, t));
+  assert.equal(calibrate(0.37, 0, undefined), 0.37);
+});
+
+const fixture = at("./fixtures/parity.json");
+for (const mode of ["fast", "careful"]) {
+  test(`khớp với bản Python trên ảnh thật, chế độ ${mode}`, { skip: !existsSync(fixture) && "chưa có dữ liệu đối chiếu" }, async (t) => {
+    let ort;
+    try { ort = await import("onnxruntime-web/wasm"); } catch { t.skip("chưa cài onnxruntime-web"); return; }
+    ort.env.wasm.numThreads = 1;
+    const { model, width, height, [mode]: { thresholds, boxes } } = JSON.parse(readFileSync(fixture));
+    const rgba = new Uint8ClampedArray(gunzipSync(readFileSync(at("./fixtures/parity.rgba.gz"))));
+    const s = await ort.InferenceSession.create(readFileSync(at(`../web/models/${model}.onnx`)));
+    const windows = [];
+    const found = await detect({
+      rgba, width, height, conf: 0.1, careful: mode === "careful", thresholds: thresholds ?? undefined, onWindow: (p) => windows.push(p),
+      run: async (x) => { const r = await s.run({ [s.inputNames[0]]: new ort.Tensor("float32", x, [1, 3, WINDOW, WINDOW]) }); return r[s.outputNames[0]]; },
+    });
+    assert.equal(windows.at(-1), 1);
+    assert.equal(found.length, boxes.length);
+    found.forEach((f, i) => {
+      const [x1, y1, x2, y2, score, cls] = boxes[i];
+      assert.equal(f.cls, cls);
+      assert.ok(Math.abs(f.score - score) < 0.01, `điểm ${f.score} và ${score}`);
+      for (const [a, b] of [[f.x1 * width, x1], [f.y1 * height, y1], [f.x2 * width, x2], [f.y2 * height, y2]]) assert.ok(Math.abs(a - b) < 1);
+    });
+  });
+}

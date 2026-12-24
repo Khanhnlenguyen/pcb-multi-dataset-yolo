@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from .repair import repair_group
@@ -23,6 +24,7 @@ LAB = [
     ("ngoai-1", "PCB_Defect_Mendeley", "pcb_defect_072", "board", "Bo nền vàng"),
     ("ngoai-2", "PCB_Defect_Mendeley", "pcb_defect_213", "board", "Bo nền vàng, mạch dày"),
 ]
+GOLDEN = [("t05_0", "Bo xanh số 5, bị xoay"), ("t12_0", "Bo xanh số 12, bị xoay"), ("y225", "Hai tấm bo vàng cùng mẫu")]
 REPAIR = ["05_missing_hole_07_jpg", "12_missing_hole_10_jpg", "07_missing_hole_04_jpg", "11_spur_07_jpg"]
 
 
@@ -35,6 +37,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Tạo ảnh mẫu cho web")
     ap.add_argument("--raw", type=Path, required=True)
     ap.add_argument("--fixed", type=Path, required=True)
+    ap.add_argument("--golden", type=Path, help="thư mục đã chạy tools/golden_eval.mjs")
     ap.add_argument("--web", type=Path, default=Path("web"))
     a = ap.parse_args()
     (a.web / "samples").mkdir(parents=True, exist_ok=True)
@@ -55,9 +58,21 @@ def main() -> None:
         r = max(repair_group(hrip[name], []), key=lambda v: v.shift_px or 0)
         given, right = read_labels(label_path(r.image)), r.labels
         Image.open(r.image).convert("RGB").save(a.web / "samples" / f"lech-{i + 1}.jpg", quality=90)
-        repair.append({"id": f"lech-{i + 1}", "shift": round(r.shift_px, 1), "before": boxes(given), "after": boxes(right)})
+        upright = min(repair_group(hrip[name], []), key=lambda v: v.shift_px or 0)
+        Image.open(upright.image).convert("RGB").save(a.web / "samples" / f"thang-{i + 1}.jpg", quality=92)
+        repair.append({"id": f"lech-{i + 1}", "shift": round(r.shift_px, 1), "before": boxes(given), "after": boxes(right),
+                       "upright": f"thang-{i + 1}", "truth": boxes(upright.labels)})
 
-    (a.web / "data" / "samples.json").write_text(json.dumps({"lab": lab, "repair": repair}, ensure_ascii=False, indent=1))
+    golden = json.loads((a.web / "data" / "samples.json").read_text()).get("golden", []) if (a.web / "data" / "samples.json").exists() else []
+    if a.golden:
+        rows, golden = {r["img"]: r for r in json.loads((a.golden / "found.json").read_text())}, []
+        for i, (key, title) in enumerate(GOLDEN):
+            for name, (w, h), out in ((rows[key]["ref"], rows[key]["ref_size"], "chuan"), (key, rows[key]["size"], "soi")):
+                px = np.fromfile(a.golden / f"{name}.bin", np.uint8).reshape(h, w, 4)[..., :3]
+                Image.fromarray(px).save(a.web / "samples" / f"{out}-{i + 1}.jpg", quality=90)
+            golden.append({"ref": f"chuan-{i + 1}", "img": f"soi-{i + 1}", "title": title, "truth": rows[key]["truth"]})
+
+    (a.web / "data" / "samples.json").write_text(json.dumps({"lab": lab, "repair": repair, "golden": golden}, ensure_ascii=False, indent=1))
     print(len(lab), "ảnh thử,", len(repair), "cặp sửa nhãn")
 
 

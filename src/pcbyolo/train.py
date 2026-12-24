@@ -42,7 +42,7 @@ def _fast_cpu_trainer():
 
 
 def train(data: Path, name: str, weights: str = "yolo11n.pt", epochs: int = 14, imgsz: int = 320, batch: int = 16,
-          project: Path = Path("runs"), device: str | None = None, workers: int = 2) -> Path:
+          project: Path = Path("runs"), device: str | None = None, workers: int = 2, cos_lr: bool = False) -> Path:
     """Huấn luyện, tự chạy tiếp nếu lần trước bị ngắt. Trả về đường dẫn best.pt."""
     from ultralytics import YOLO
 
@@ -57,7 +57,7 @@ def train(data: Path, name: str, weights: str = "yolo11n.pt", epochs: int = 14, 
         YOLO(weights).train(
             data=str(data), name=name, project=str(project.resolve()), exist_ok=True, epochs=epochs, imgsz=imgsz,
             batch=batch, device=device, workers=workers, seed=0, cache="ram", flipud=0.5, fliplr=0.5, degrees=0.0,
-            scale=0.4, hsv_h=0.03, hsv_s=0.6, hsv_v=0.4, mosaic=1.0, close_mosaic=2, plots=True, **kw,
+            scale=0.4, cos_lr=cos_lr, hsv_h=0.03, hsv_s=0.6, hsv_v=0.4, mosaic=1.0, close_mosaic=2, plots=True, **kw,
         )
     done.touch()
     return run / "weights" / "best.pt"
@@ -74,6 +74,7 @@ def main() -> None:
     ap.add_argument("--project", type=Path, default=Path("runs"))
     ap.add_argument("--device")
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--cos-lr", action="store_true", help="giảm tốc độ học theo cosine")
     print(train(**vars(ap.parse_args())))
 
 

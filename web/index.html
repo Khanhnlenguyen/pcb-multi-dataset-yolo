@@ -5,10 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Khung nhãn lệch: nhận dạng lỗi PCB từ bốn bộ dữ liệu</title>
 <meta name="description" content="Soi lỗi bo mạch ngay trong trình duyệt, và xem vì sao nhãn đặt sai chỗ đã giữ chân các mô hình YOLO.">
+<meta property="og:title" content="Khung nhãn lệch: soi lỗi bo mạch in ngay trong trình duyệt">
+<meta property="og:description" content="Soi lỗi PCB bằng YOLO, so với bo chuẩn, soi cả lô, và câu chuyện 91% ảnh có nhãn đặt sai chỗ.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://pcb-multi-dataset.netlify.app/samples/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1c3f9f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231c3f9f'/%3E%3Crect x='6' y='6' width='13' height='13' fill='none' stroke='%23fff' stroke-width='2.5' stroke-dasharray='4 3'/%3E%3Crect x='13' y='13' width='13' height='13' fill='none' stroke='%23e6ac2f' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/192.png">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -16,59 +23,143 @@
   <div class="wrap">
     <div class="hero-text">
       <h1>91% ảnh của bộ PKU có khung nhãn nằm sai chỗ</h1>
-      <p class="lead">Ảnh bo mạch đã bị xoay, còn khung nhãn vẫn giữ tọa độ cũ. Bấm nút để đưa từng khung về đúng lỗi.</p>
-      <button class="btn" id="fix" type="button" aria-pressed="false">Sửa nhãn</button>
-      <div class="zooms" id="zooms"></div>
+      <p class="lead">Ảnh bo mạch được xoay để tạo thêm dữ liệu, nhưng khung nhãn vẫn đứng yên. Kéo để xoay bo và xem năm khung trượt khỏi năm lỗi.</p>
+      <div class="dial">
+        <label for="angle">Góc xoay</label>
+        <input id="angle" type="range" min="-20" max="20" step="0.5" value="0">
+        <label class="check"><input id="follow" type="checkbox"><span>Xoay nhãn theo ảnh</span></label>
+      </div>
+      <div class="zooms" id="zooms"><p class="verdict" id="verdict" role="status"></p></div>
+      <a class="btn" href="#soi">Soi bo mạch của bạn</a>
     </div>
     <div>
-      <figure class="board" id="board"></figure>
+      <figure class="board"><canvas id="board" role="img" aria-label="Bo mạch in có năm khung nhãn, xoay được"></canvas><svg id="board-marks" viewBox="0 0 100 100" aria-hidden="true"></svg></figure>
       <div class="board-key" id="board-key" role="group" aria-label="Chọn bo mạch"></div>
     </div>
   </div>
 </header>
 
 <main>
-<section id="thu">
+<section id="soi">
   <div class="wrap">
     <div class="head">
-      <h2>Soi thử một bo mạch</h2>
-      <p>Mô hình chạy ngay trên máy bạn, ảnh không gửi đi đâu. Các ảnh mẫu đều thuộc những bo mà mô hình chưa từng thấy khi học.</p>
+      <h2>Bàn kiểm tra</h2>
+      <p>Mọi thứ chạy ngay trên máy bạn, ảnh không gửi đi đâu. Ảnh mẫu đều thuộc những bo mà mô hình chưa từng thấy khi học.</p>
     </div>
-    <div class="lab">
-      <div>
-        <div class="stage" id="stage">
-          <div class="shot" id="shot"></div>
-          <div class="busy" id="busy" hidden><span id="busy-text"></span><progress id="busy-bar" max="1" value="0"></progress></div>
-        </div>
-        <div class="strip" id="strip">
-          <label>Tải ảnh lên<input class="sr" id="file" type="file" accept="image/*"></label>
-        </div>
-      </div>
-      <div class="panel">
+    <div class="tabs" role="tablist" aria-label="Cách kiểm tra">
+      <button role="tab" id="tab-one" aria-controls="mode-one" aria-selected="true">Soi một ảnh</button>
+      <button role="tab" id="tab-pair" aria-controls="mode-pair" aria-selected="false" tabindex="-1">So với bo chuẩn</button>
+      <button role="tab" id="tab-batch" aria-controls="mode-batch" aria-selected="false" tabindex="-1">Soi cả lô</button>
+      <button role="tab" id="tab-game" aria-controls="mode-game" aria-selected="false" tabindex="-1">Thi với mô hình</button>
+    </div>
+
+    <div role="tabpanel" id="mode-one" aria-labelledby="tab-one">
+      <div class="lab">
         <div>
-          <p class="answer" id="answer" role="status">Đang chuẩn bị mô hình</p>
-          <p class="soft small" id="detail"></p>
+          <div class="stage" id="stage">
+            <div class="shot zoomable" id="shot"></div>
+            <div class="camera" id="camera-view" hidden><video id="video" autoplay playsinline muted></video><div><button class="btn gold" id="snap" type="button">Chụp</button><button class="btn line light" id="camera-close" type="button">Đóng</button></div></div>
+            <button class="whole" id="whole" type="button" hidden>Xem cả bo</button>
+            <div class="busy" id="busy" hidden><span id="busy-text"></span><progress id="busy-bar" max="1" value="0"></progress></div>
+          </div>
+          <div class="strip" id="strip">
+            <label>Tải ảnh lên<input class="sr" id="file" type="file" accept="image/*"></label>
+            <button class="shoot" id="camera" type="button">Chụp bằng máy ảnh</button>
+          </div>
+          <div class="field" id="mode-field" hidden>
+            <label for="mode">Ảnh của bạn chụp</label>
+            <select id="mode"><option value="board">Cả bo mạch</option><option value="closeup">Cận cảnh một vùng</option></select>
+          </div>
         </div>
-        <ul class="tally" id="tally"></ul>
-        <div class="legend small" id="legend">
-          <span><i></i>Đúng</span><span><i class="k-bad"></i>Báo nhầm</span><span><i class="k-miss"></i>Bỏ sót</span>
+        <div class="panel">
+          <div>
+            <p class="answer" id="answer" role="status">Đang chuẩn bị mô hình</p>
+            <p class="soft small" id="detail"></p>
+          </div>
+          <div class="about" id="about" hidden></div>
+          <ul class="findings" id="findings"></ul>
+          <div class="legend small" id="legend"><span><i></i>Đúng</span><span><i class="k-bad"></i>Báo nhầm</span><span><i class="k-miss"></i>Bỏ sót</span></div>
+          <label class="check"><input id="careful" type="checkbox"><span><b>Soi kỹ</b> Nhìn ảnh ở bốn chiều lật rồi bỏ phiếu. Chính xác hơn, chậm gấp bốn.</span></label>
+          <div class="field">
+            <label class="row" for="conf"><span>Ngưỡng tin cậy</span><output id="conf-out" for="conf">50%</output></label>
+            <input id="conf" type="range" min="15" max="90" value="50">
+          </div>
+          <div class="field"><label for="model">Mô hình học từ</label><select id="model"></select></div>
+          <div class="actions">
+            <button class="btn" id="compare" type="button">So sáu mô hình</button>
+            <button class="btn line" id="print" type="button">In phiếu kiểm tra</button>
+            <button class="btn line" id="save" type="button">Lưu ảnh</button>
+            <button class="btn line" id="csv" type="button">Lưu bảng CSV</button>
+          </div>
         </div>
-        <fieldset class="models" id="models"><legend>Mô hình học từ</legend></fieldset>
-        <div class="field">
-          <label class="row" for="conf"><span>Ngưỡng tin cậy</span><output id="conf-out" for="conf">25%</output></label>
-          <input id="conf" type="range" min="5" max="90" value="25">
+      </div>
+      <div class="four" id="four" hidden></div>
+    </div>
+
+    <div role="tabpanel" id="mode-pair" aria-labelledby="tab-pair" hidden>
+      <p class="intro">Đưa vào ảnh một bo tốt và ảnh bo cần soi cùng mẫu. Hai ảnh được khớp lên nhau, kể cả khi bị xoay, rồi chỗ khác nhau được đánh dấu. Cách này không cần huấn luyện, nên dùng được cho cả loại bo mà mô hình chưa từng thấy.</p>
+      <div class="lab">
+        <div>
+          <div class="stage">
+            <div class="shot" id="pair-shot"><div class="line" id="pair-line" hidden></div></div>
+            <div class="busy" id="pair-busy" hidden><span id="pair-busy-text"></span><progress></progress></div>
+          </div>
+          <div class="swipe">
+            <label for="swipe">Bo chuẩn</label><input id="swipe" type="range" min="0" max="100" value="50" aria-label="Kéo để đổi giữa bo chuẩn và bo cần soi"><span>Bo cần soi</span>
+            <button class="btn line" id="blink" type="button" aria-pressed="false">Chớp hai ảnh</button>
+          </div>
+          <div class="choose">
+            <div class="pairs" id="pairs" role="group" aria-label="Cặp ảnh mẫu"></div>
+            <div class="slots">
+              <label><span class="slot" id="slot-ref"></span>Tải ảnh bo chuẩn<input class="sr" id="file-ref" type="file" accept="image/*"></label>
+              <label><span class="slot" id="slot-img"></span>Tải ảnh bo cần soi<input class="sr" id="file-img" type="file" accept="image/*"></label>
+            </div>
+          </div>
         </div>
-        <div class="field" id="mode-field" hidden>
-          <label for="mode">Ảnh bạn tải lên chụp</label>
-          <select id="mode"><option value="board">Cả bo mạch</option><option value="closeup">Cận cảnh một vùng</option></select>
-        </div>
-        <div class="actions">
-          <button class="btn" id="compare" type="button">So năm mô hình</button>
-          <button class="btn line" id="save" type="button">Lưu ảnh kết quả</button>
+        <div class="panel">
+          <div>
+            <p class="answer" id="pair-answer" role="status">Chọn một cặp ảnh</p>
+            <p class="soft small" id="pair-detail"></p>
+          </div>
+          <ul class="findings" id="pair-list"></ul>
+          <div class="legend small"><span><i></i>Cả hai cùng báo</span><span><i class="k-gold"></i>Chỉ khác bo chuẩn</span><span><i class="k-bad"></i>Chỉ mô hình báo</span></div>
+          <div class="field"><label for="strict">Độ nhạy khi so ảnh</label><input id="strict" type="range" min="0" max="100" value="70"></div>
         </div>
       </div>
     </div>
-    <div class="four" id="four" hidden></div>
+
+    <div role="tabpanel" id="mode-batch" aria-labelledby="tab-batch" hidden>
+      <p class="intro">Chọn nhiều ảnh cùng lúc. Mỗi ảnh ra một dòng kết luận, và cả bảng tải về được để mở bằng Excel.</p>
+      <div class="bar">
+        <label class="btn">Chọn nhiều ảnh<input class="sr" id="batch-files" type="file" accept="image/*" multiple></label>
+        <button class="btn line" id="batch-demo" type="button">Thử với 11 ảnh mẫu</button>
+        <button class="btn line" id="batch-csv" type="button" disabled>Lưu bảng CSV</button>
+        <select id="batch-mode" aria-label="Ảnh trong lô chụp"><option value="board">Ảnh chụp cả bo</option><option value="closeup">Ảnh cận cảnh</option></select>
+        <label class="check"><input id="batch-careful" type="checkbox"><span>Soi kỹ</span></label>
+      </div>
+      <p class="answer" id="batch-answer" role="status"></p>
+      <div class="scroll"><table class="batch" id="batch-table" hidden><thead><tr><th scope="col">Ảnh</th><th scope="col">Tên</th><th scope="col">Số lỗi</th><th scope="col">Loại lỗi</th><th scope="col">Kết luận</th></tr></thead><tbody id="batch-body"></tbody></table></div>
+    </div>
+
+    <div role="tabpanel" id="mode-game" aria-labelledby="tab-game" hidden>
+      <div class="lab">
+        <div class="stage">
+          <div class="shot" id="game-shot"></div>
+          <div class="cover" id="game-cover"><h3>Bạn tinh mắt hơn mô hình không?</h3><p>Năm vòng, mỗi vòng một bo mạch có lỗi. Bấm vào những chỗ bất thường trước khi hết giờ. Mô hình làm cùng bài đó.</p><button class="btn gold" id="game-go" type="button">Bắt đầu vòng 1</button></div>
+          <div class="lens" id="lens" hidden></div>
+        </div>
+        <div class="panel">
+          <div><p class="answer" id="game-answer" role="status">Chưa bắt đầu</p><p class="soft small" id="game-detail">Đứt mạch, chập mạch, thiếu lỗ, mẻ cạnh, gai đồng hay đồng dư đều tính.</p></div>
+          <div class="clock" id="game-clock" hidden><span id="game-left"></span><progress id="game-time" max="1" value="1"></progress></div>
+          <button class="btn line" id="game-stop" type="button" hidden>Nộp bài sớm</button>
+          <div id="game-result" class="result" hidden>
+            <table><thead><tr><th scope="col">Người chơi</th><th scope="col">Tìm được</th><th scope="col">Nhầm</th><th scope="col">Thời gian</th></tr></thead><tbody id="game-table"></tbody></table>
+            <p class="small soft" id="game-total"></p>
+            <button class="btn" id="game-next" type="button">Sang vòng 2</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -84,6 +175,17 @@
 </section>
 
 <section>
+  <div class="wrap">
+    <div class="head">
+      <h2>Bốn bộ dữ liệu, hai nguồn ảnh</h2>
+      <p>Bài giữa kỳ gộp bốn bộ tải từ Roboflow. Đối chiếu tên tệp và vị trí lỗi cho thấy ba bộ trong đó cùng lấy từ 693 tấm ảnh của mười bo mạch. Hạt đỏ là ảnh có nhãn lệch.</p>
+    </div>
+    <canvas id="flow" role="img" aria-label="Dòng ảnh từ hai nguồn qua bốn bộ dữ liệu tới bộ gộp. HRIPCB-3 lệch nhãn 44%, PKU_Dataset lệch 91%, hai bộ còn lại nhãn đúng."></canvas>
+    <p class="after">Chia tập ngẫu nhiên sau khi gộp khiến 89% ảnh kiểm định có ảnh cùng gốc nằm trong tập huấn luyện. Bản này chia theo từng bo: bo dùng để kiểm tra không xuất hiện lúc học.</p>
+  </div>
+</section>
+
+<section class="haze">
   <div class="wrap two">
     <div>
       <h2>Sửa nhãn thì được gì</h2>
@@ -94,9 +196,16 @@
   </div>
 </section>
 
-<section class="haze">
+<section>
   <div class="wrap">
     <div class="head">
+      <h2>Mỗi loại ảnh là một hòn đảo</h2>
+      <p>600 ảnh được xếp theo cách mô hình nhìn chúng: ảnh nào mô hình thấy giống nhau thì nằm gần nhau. Bốn loại ảnh tách hẳn thành bốn đảo, nên học giỏi ở đảo này không có nghĩa là làm được ở đảo khác.</p>
+    </div>
+    <div class="map"><canvas id="map" role="img" aria-label="Bản đồ 600 ảnh, tách thành bốn cụm theo loại ảnh"></canvas><div class="map-tip" id="map-tip" hidden><canvas width="96" height="96"></canvas><span></span></div></div>
+    <button class="btn line" id="map-go" type="button">Để mô hình xếp chỗ</button>
+
+    <div class="head split">
       <h2>Học ở đâu, dùng được ở đâu</h2>
       <p>Mỗi hàng là một mô hình, mỗi cột là một loại ảnh kiểm tra. Số trong ô là mAP@50, càng gần 1 càng tốt. Bấm vào ô để đọc.</p>
     </div>
@@ -104,36 +213,35 @@
     <p class="reading" id="reading" role="status"></p>
     <div class="aside">
       <h3>Khi gặp một loại bo lạ</h3>
-      <p>Ba bộ dữ liệu ban đầu không có bo nền vàng, nên bốn mô hình đầu gần như không tìm được lỗi nào trên đó. Cho mô hình gộp học thêm từ 161 ảnh bo vàng, mất 17 phút trên 2 nhân CPU, mAP@50 lên 0,62. Điểm trên ba loại ảnh cũ giảm nhiều nhất 0,03.</p>
-      <button class="btn line" id="see-new" type="button">Xem trên một bo nền vàng</button>
+      <p>Ba bộ dữ liệu ban đầu không có bo nền vàng, nên bốn mô hình đầu gần như không tìm được lỗi nào trên đó. Cho mô hình gộp học thêm từ 161 ảnh bo vàng, mất 17 phút trên 2 nhân CPU, mAP@50 lên 0,61. Điểm trên ba loại ảnh cũ giảm nhiều nhất 0,03.</p>
+      <button class="btn line" id="see-new" type="button">Xem sáu mô hình trên một bo nền vàng</button>
     </div>
+  </div>
+</section>
+
+<section class="haze">
+  <div class="wrap two">
+    <div>
+      <h2>Bản cuối chính xác hơn nhờ đâu</h2>
+      <p>Trên bo nền vàng, mAP@50 tăng từ 0,61 lên 0,81. Trên ảnh cả bo, từ 0,75 lên 0,85.</p>
+      <ul class="plain">
+        <li>Sửa một lỗi khi cắt ảnh: nửa số mảnh đồng dư nhìn thấy được đã bị bỏ nhãn.</li>
+        <li>Học lại 717 chỗ lành mà bản trước báo nhầm.</li>
+        <li>Nối khung bị hai ô quét cắt đôi, và đặt ngưỡng riêng cho từng loại lỗi.</li>
+        <li>Soi kỹ: nhìn ảnh ở bốn chiều lật rồi bỏ phiếu.</li>
+      </ul>
+    </div>
+    <figure class="chart" id="steps"></figure>
   </div>
 </section>
 
 <section>
   <div class="wrap">
-    <div class="head">
-      <h2>Bốn bộ dữ liệu, hai nguồn ảnh</h2>
-      <p>Bài giữa kỳ gộp bốn bộ tải từ Roboflow. Đối chiếu tên tệp và vị trí lỗi cho thấy ba bộ trong đó cùng lấy từ 693 tấm ảnh của mười bo mạch.</p>
-    </div>
-    <div class="origin"><h3>693 ảnh chụp mười bo mạch của Đại học Bắc Kinh</h3></div>
-    <div class="flow">
-      <div class="branch"><h3>HRIPCB-3</h3><p>1.386 ảnh: mỗi tấm có một bản thẳng và một bản xoay. 44% ảnh có nhãn lệch.</p></div>
-      <div class="branch"><h3>PKU_Dataset</h3><p>3.326 ảnh: các bản lật, xoay, đổi màu và thêm nhiễu. 91% ảnh có nhãn lệch.</p></div>
-      <div class="branch"><h3>PCB-Defect-Detection-2</h3><p>5.258 ảnh cận cảnh, cắt từ bản độ phân giải gốc. Nhãn đúng.</p></div>
-    </div>
-    <div class="origin alone"><h3>1.500 ảnh quét đen trắng của DeepPCB</h3><p class="small">3.600 ảnh sau khi xoay và cắt. Nhãn đúng.</p></div>
-    <p style="margin-top:1.8rem">Chia tập ngẫu nhiên sau khi gộp khiến 89% ảnh kiểm định có ảnh cùng gốc nằm trong tập huấn luyện. Bản này chia theo từng bo: bo dùng để kiểm tra không xuất hiện lúc học.</p>
-  </div>
-</section>
-
-<section class="haze">
-  <div class="wrap">
     <div class="head"><h2>Dùng kết quả này đến đâu</h2></div>
     <ul class="plain">
-      <li>Mô hình trên trang này là bản nhỏ nhất của YOLO11, học 6 đến 10 epoch trên CPU. Bản lớn hơn có thể tốt hơn, nhưng chưa được thử trên dữ liệu đã sửa.</li>
-      <li>Với ảnh bạn tải lên, kết quả tốt nhất khi ảnh giống một trong bốn loại mẫu: bo xanh chụp cả tấm, chụp cận cảnh, ảnh quét đen trắng, hoặc bo nền vàng.</li>
-      <li>Trên bo nền vàng, khoảng một nửa cảnh báo là báo nhầm, và phần lớn dải đồng dư dài bị bỏ sót.</li>
+      <li>Mô hình trên trang này là bản nhỏ nhất của YOLO11, học trên CPU. Bản lớn hơn có thể tốt hơn, nhưng chưa được thử trên dữ liệu đã sửa.</li>
+      <li>Với ảnh bạn tải lên, kết quả tốt nhất khi ảnh giống một trong bốn loại mẫu: bo xanh chụp cả tấm, chụp cận cảnh, ảnh quét đen trắng, hoặc bo nền vàng. Gặp loại bo khác, hãy thử so với bo chuẩn.</li>
+      <li>Trên bo xanh, hơn nửa số cảnh báo “đồng dư” là báo nhầm. Năm loại lỗi còn lại đúng từ 87% trở lên.</li>
       <li>Trên ảnh cận cảnh, chân linh kiện bị cắt ở mép ảnh hay bị báo nhầm là chập mạch.</li>
       <li>Lỗi trong bộ ảnh cả bo được thêm vào ảnh chụp bo tốt, nên chưa chắc giống lỗi khi sản xuất.</li>
     </ul>
@@ -147,5 +255,6 @@
     <p>Ảnh từ <a href="https://universe.roboflow.com/ma007/hripcb">HRIPCB</a>, <a href="https://universe.roboflow.com/medo-xz5ai/pcb-defect-detection-kckiu">PCB-Defect-Detection</a>, <a href="https://github.com/tangsanli5201/DeepPCB">DeepPCB</a> và PCB Defect (Mendeley Data).</p>
   </div>
 </footer>
+<div id="report" class="report"></div>
 </body>
 </html>

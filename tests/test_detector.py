@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from pcbyolo.detector import WINDOW, Detector, draw, nms, target_size, window_starts
+from pcbyolo.detector import WINDOW, Detector, calibrate, draw, fuse, nms, stitch, target_size, window_starts
 from pcbyolo.evaluate import average_precision, match
 
 WEB = Path(__file__).parents[1] / "web"
@@ -46,15 +46,36 @@ def test_match_uses_each_truth_once():
     assert hit[0].all() and not hit[1].any()
 
 
+def test_stitch_joins_a_strip_cut_by_two_windows():
+    boxes = np.array([[100, 180, 116, 320, 0.8, 5], [101, 240, 117, 430, 0.6, 5]], float)
+    cut = np.array([[0, 0, 0, 1], [0, 1, 0, 0]], bool)
+    assert stitch(boxes, cut).tolist() == [[100, 180, 117, 430, 0.8, 5]]
+    boxes[1, 5] = 4
+    assert len(stitch(boxes, cut)) == 2
+    assert stitch(np.zeros((0, 6)), np.zeros((0, 4), bool)).shape == (0, 6)
+
+
+def test_fuse_lowers_the_score_of_a_single_vote():
+    a, b, lone = [0, 0, 10, 10, 0.8, 0], [1, 0, 11, 10, 0.8, 0], [50, 0, 60, 10, 0.8, 0]
+    out = fuse([np.array([a], float), np.array([b], float), np.array([a, lone], float), np.array([b], float)])
+    out = out[np.argsort(-out[:, 4])]
+    assert out[0] == pytest.approx([0.5, 0, 10.5, 10, 0.8, 0]) and out[1, 4] == pytest.approx(0.2)
+
+
+def test_calibrate_puts_each_threshold_at_one_half():
+    s = calibrate(np.array([0.2, 0.6, 1.0]), np.array([0, 1, 0]), [0.2, 0.6])
+    assert s == pytest.approx([0.5, 0.5, 1])
+
+
 @pytest.mark.skipif(not MODELS, reason="chưa có mô hình ONNX")
 @pytest.mark.parametrize("model", MODELS, ids=lambda p: p.stem)
 def test_model_finds_defects_on_its_own_kind_of_image(model):
-    kind = {"boards": "bo-", "tiles": "can-canh-", "deeppcb": "nhi-phan-", "merged": "can-canh-", "adapted": "ngoai-"}[model.stem]
+    kind = {"boards": "bo-", "tiles": "can-canh-", "deeppcb": "nhi-phan-", "merged": "can-canh-", "adapted": "ngoai-", "final": ""}[model.stem]
     lab = json.loads((WEB / "data" / "samples.json").read_text())["lab"]
     detector, hits, total = Detector(model, threads=1), 0, 0
     for s in (s for s in lab if s["id"].startswith(kind)):
         im = Image.open(WEB / "samples" / f"{s['id']}.jpg")
-        found = detector(im, 0.25, s["mode"])
+        found = detector(im, 0.4, s["mode"])
         assert draw(im, found).size == im.size
         for t in s["truth"]:
             cx, cy = (t["x1"] + t["x2"]) / 2 * im.width, (t["y1"] + t["y2"]) / 2 * im.height

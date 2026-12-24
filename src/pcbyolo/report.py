@@ -8,9 +8,10 @@ import json
 import shutil
 from pathlib import Path
 
-from .evaluate import evaluate, folder
+from .calibrate import calibrate_model
+from .evaluate import evaluate, folder, whole_boards
 
-MODELS = ["boards", "tiles", "deeppcb", "merged", "adapted"]
+MODELS = ["boards", "tiles", "deeppcb", "merged", "adapted", "final"]
 DOMAINS = ["boards", "tiles", "deeppcb", "external"]
 
 # YOLO26m của bài giữa kỳ, đọc từ log trong notebooks/yolov26.ipynb (55 epoch, tập valid của bộ gộp cũ).
@@ -44,6 +45,8 @@ def main() -> None:
     ap.add_argument("--runs", type=Path, default=Path("runs"))
     ap.add_argument("--clean", type=Path, default=Path("data/clean"))
     ap.add_argument("--audit", type=Path, required=True, help="kết quả của pcbyolo.audit")
+    ap.add_argument("--raw", type=Path, required=True, help="thư mục PCB_DATASET_YOLO")
+    ap.add_argument("--fixed", type=Path, required=True, help="kết quả của pcbyolo.repair")
     ap.add_argument("--web", type=Path, default=Path("web"))
     ap.add_argument("--weights", type=Path, default=Path("weights"))
     a = ap.parse_args()
@@ -55,19 +58,30 @@ def main() -> None:
         shutil.copy(best, a.weights / f"{m}.pt")
         onnx[m] = export(best, a.web / "models" / f"{m}.onnx" if m in MODELS else a.runs / f"{m}.onnx")
 
+    # ngưỡng của mô hình cuối được chọn trên tập valid, trước khi nhìn vào tập test
+    thresholds = {"final": calibrate_model(onnx["final"], a.clean, a.raw, a.fixed)}
+    (a.web / "models" / "calibration.json").write_text(json.dumps(thresholds, indent=1))
+
     cross = {}
     for m in MODELS:
         cross[m] = {}
         for d in DOMAINS:
-            cross[m][d] = evaluate(onnx[m], *items(d, a.clean))
+            cross[m][d] = evaluate(onnx[m], *items(d, a.clean), conf=0.5 if m == "final" else 0.25)
             print(f"{m:8s} trên {d:9s} mAP50 {cross[m][d]['ap50']:.3f}", flush=True)
     original = evaluate(onnx["boards_original_labels"], *items("boards", a.clean))
+    careful = {d: evaluate(onnx["final"], *items(d, a.clean), conf=0.5, careful=True) for d in DOMAINS}
+    boards = whole_boards(a.raw, a.fixed, "test")
+    whole = {"adapted": evaluate(onnx["adapted"], boards, "board"), "final": evaluate(onnx["final"], boards, "board", 0.5),
+             "careful": evaluate(onnx["final"], boards, "board", 0.5, True)}
     audit = json.loads(a.audit.read_text())
     out = {
         "audit": audit,
         "midterm": {"recall_by_epoch": YOLO26M_RECALL, "ceiling": 1 - audit["merged"]["valid"]["misplaced_ratio"]},
         "ablation": {"original": original, "repaired": cross["boards"]["boards"]},
         "cross": cross,
+        "careful": careful,
+        "whole_boards": whole,
+        "thresholds": thresholds["final"],
         "external_source": json.loads((a.clean / "counts.json").read_text())["external_source"],
         "training": {m: curve(a.runs / m / "results.csv") for m in MODELS},
     }

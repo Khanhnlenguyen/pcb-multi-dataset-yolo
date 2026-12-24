@@ -5,6 +5,7 @@ FINAL_DATASET/
 PCB_DATASET_YOLO/
 data/fixed/
 data/clean/
+data/golden/
 *.zip
 !data/repaired_labels.zip
 

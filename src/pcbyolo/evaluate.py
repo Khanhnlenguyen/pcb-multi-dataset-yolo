@@ -11,8 +11,9 @@ import numpy as np
 from PIL import Image
 
 from .classes import NAMES
+from .dataset import board_ids, split_of
 from .detector import Detector
-from .yolo_io import read_labels
+from .yolo_io import by_origin, read_labels
 
 IOUS = np.arange(0.5, 1.0, 0.05)
 
@@ -55,26 +56,33 @@ def average_precision(hit: np.ndarray, scores: np.ndarray, n_truth: int) -> floa
 _det: Detector | None = None
 
 
-def _init(model: str) -> None:
+def _init(model: str, raw: bool = False) -> None:
     global _det
     _det = Detector(model, threads=1)
+    if raw:
+        _det.thresholds = {}
 
 
-def _one(job: tuple[str, str, str]) -> tuple[np.ndarray, np.ndarray]:
-    image, label, mode = job
+def _one(job: tuple[str, str, str, bool]) -> tuple[np.ndarray, np.ndarray]:
+    image, label, mode, careful = job
     im = Image.open(image)
     W, H = im.size
     t = read_labels(Path(label))
     truth = np.column_stack([t[:, 0], (t[:, 1] - t[:, 3] / 2) * W, (t[:, 2] - t[:, 4] / 2) * H,
                              (t[:, 1] + t[:, 3] / 2) * W, (t[:, 2] + t[:, 4] / 2) * H])
-    found = sorted(_det(im, 0.01, mode), key=lambda d: -d.score)
+    found = _det(im, 0.01, mode, careful)
     return np.array([[d.cls, d.score, *d.box] for d in found]).reshape(-1, 6), truth
 
 
-def evaluate(model: Path, items: list[tuple[str, str]], mode: str, conf: float = 0.25, workers: int = 2) -> dict:
+def predict(model: Path, items: list[tuple[str, str]], mode: str, careful: bool = False, raw: bool = False, workers: int = 2) -> list:
+    """Dự đoán và nhãn thật của từng ảnh. ``raw``: giữ điểm gốc của mô hình, chưa hiệu chỉnh."""
+    with Pool(workers, _init, (str(model), raw)) as pool:
+        return pool.map(_one, [(a, b, mode, careful) for a, b in items], chunksize=4)
+
+
+def evaluate(model: Path, items: list[tuple[str, str]], mode: str, conf: float = 0.25, careful: bool = False) -> dict:
     """``items``: các cặp (ảnh, nhãn). Precision và recall tính ở ngưỡng ``conf``, IoU 0,5."""
-    with Pool(workers, _init, (str(model),)) as pool:
-        rows = pool.map(_one, [(a, b, mode) for a, b in items], chunksize=8)
+    rows = predict(model, items, mode, careful)
     per = {}
     for c, name in enumerate(NAMES):
         hits, scores, n = [], [], 0
@@ -96,6 +104,13 @@ def evaluate(model: Path, items: list[tuple[str, str]], mode: str, conf: float =
 
 def folder(root: Path, split: str = "test") -> list[tuple[str, str]]:
     return [(str(p), str(root / split / "labels" / f"{p.stem}.txt")) for p in sorted((root / split / "images").glob("*.jpg"))]
+
+
+def whole_boards(raw: Path, fixed: Path, split: str) -> list[tuple[str, str]]:
+    """Ảnh nguyên bo của HRIPCB-3 thuộc một tập, kèm nhãn đã sửa. Đây là cách mô hình được dùng trên web."""
+    ids = board_ids(raw)["boards"]
+    return [(str(f), str(fixed / "HRIPCB-3" / f.parent.parent.name / "labels" / f"{f.stem}.txt"))
+            for o, files in sorted(by_origin(raw / "HRIPCB-3").items()) if split_of("boards", ids[o]) == split for f in files]
 
 
 def main() -> None:

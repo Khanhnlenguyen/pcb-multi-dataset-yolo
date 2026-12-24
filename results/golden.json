@@ -1,0 +1,38 @@
+{
+ "green": {
+  "images": 48,
+  "defects": 221,
+  "found": 195,
+  "extra": 5,
+  "model": {
+   "alone": {
+    "right": 182,
+    "alarms": 273,
+    "defects": 221
+   },
+   "checked": {
+    "right": 170,
+    "alarms": 180,
+    "defects": 221
+   }
+  }
+ },
+ "yellow": {
+  "images": 14,
+  "defects": 97,
+  "found": 85,
+  "extra": 349,
+  "model": {
+   "alone": {
+    "right": 83,
+    "alarms": 106,
+    "defects": 97
+   },
+   "checked": {
+    "right": 74,
+    "alarms": 104,
+    "defects": 97
+   }
+  }
+ }
+}

@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 
 import matplotlib
-import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -19,13 +18,12 @@ from PIL import Image
 
 from .classes import NAMES, NAMES_VI
 from .detector import Detector
-from .evaluate import iou_matrix
 from .report import DOMAINS, MODELS
 
 BLUE, RED, INK, SOFT, GRID = "#1f54e0", "#d92b26", "#131d3d", "#535d7e", "#dfe4f0"
 SEQ = LinearSegmentedColormap.from_list("mask", ["#e9eefa", "#142e78"])
 MODEL_VI = {"boards": "Ảnh cả bo", "tiles": "Ảnh cận cảnh", "deeppcb": "Ảnh đen trắng", "merged": "Cả ba loại ảnh",
-            "adapted": "Cả ba loại,\nthêm bo nền vàng"}
+            "adapted": "Cả ba loại,\nthêm bo nền vàng", "final": "Cả bốn loại,\nhọc kỹ nhất"}
 DOMAIN_VI = {"boards": "Ảnh cả bo", "tiles": "Ảnh cận cảnh", "deeppcb": "Ảnh đen trắng", "external": "Bo nền vàng\n(bộ ngoài)"}
 for ttf in (Path(__file__).parents[2] / "docs" / "fonts").glob("*.ttf"):
     font_manager.fontManager.addfont(str(ttf))
@@ -114,7 +112,7 @@ def ablation_figure(res: dict, out: Path) -> None:
 
 def cross_figure(res: dict, out: Path) -> None:
     M = [[res["cross"][m][d]["ap50"] for d in DOMAINS] for m in MODELS]
-    fig, ax = plt.subplots(figsize=(8, 5))
+    fig, ax = plt.subplots(figsize=(8, 5.8))
     ax.imshow(M, cmap=SEQ, vmin=0, vmax=1, aspect="auto")
     for i, row in enumerate(M):
         for j, v in enumerate(row):
@@ -136,13 +134,13 @@ def cross_figure(res: dict, out: Path) -> None:
 
 
 def prediction_figure(web: Path, out: Path) -> None:
-    det = Detector(web / "models" / "adapted.onnx")
+    det = Detector(web / "models" / "final.onnx")
     lab = {s["id"]: s for s in json.loads((web / "data" / "samples.json").read_text())["lab"]}
     fig, axes = plt.subplots(1, 4, figsize=(15, 4.3), gridspec_kw={"wspace": 0.04})
     for ax, key in zip(axes, ("bo-thieu-lo", "can-canh-1", "nhi-phan-1", "ngoai-2")):
         s, im = lab[key], Image.open(web / "samples" / f"{key}.jpg")
         w, h = im.size
-        found = det(im, 0.25, s["mode"])
+        found = det(im, 0.5, s["mode"])
         ax.imshow(im)
         for t in s["truth"]:
             frame(ax, t, w, h, "black", pad=w * 0.012, style=(0, (3, 2)), lw=1.3)
@@ -150,30 +148,8 @@ def prediction_figure(web: Path, out: Path) -> None:
             frame(ax, {"x1": d.box[0] / w, "y1": d.box[1] / h, "x2": d.box[2] / w, "y2": d.box[3] / h}, w, h, BLUE, pad=w * 0.002, lw=1.6)
         ax.set_title(s["title"], fontsize=12, weight="bold", loc="left")
         ax.axis("off")
-    fig.text(0.126, 0.06, "Khung xanh: mô hình phát hiện ở ngưỡng 25%.  Khung đen nét đứt: nhãn thật.", color=SOFT)
+    fig.text(0.126, 0.06, "Khung xanh: mô hình phát hiện.  Khung đen nét đứt: nhãn thật.", color=SOFT)
     fig.savefig(out / "predictions.jpg", pil_kwargs={"quality": 88})
-    plt.close(fig)
-
-
-def adaptation_figure(web: Path, out: Path) -> None:
-    """Cùng một bo nền vàng, trước và sau khi mô hình được học thêm loại bo đó."""
-    s = next(v for v in json.loads((web / "data" / "samples.json").read_text())["lab"] if v["id"] == "ngoai-1")
-    im = Image.open(web / "samples" / "ngoai-1.jpg")
-    w, h = im.size
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.6), gridspec_kw={"wspace": 0.04})
-    for ax, model, title in zip(axes, ("merged", "adapted"), ("Chưa từng thấy loại bo này", "Sau khi học thêm loại bo này")):
-        ax.imshow(im)
-        for t in s["truth"]:
-            frame(ax, t, w, h, "black", pad=w * 0.012, style=(0, (3, 2)), lw=1.4)
-        for d in Detector(web / "models" / f"{model}.onnx")(im, 0.25, "board"):
-            b = {"x1": d.box[0] / w, "y1": d.box[1] / h, "x2": d.box[2] / w, "y2": d.box[3] / h}
-            same = [[t["x1"] * w, t["y1"] * h, t["x2"] * w, t["y2"] * h] for t in s["truth"] if t["cls"] == d.cls]
-            ok = bool(same) and iou_matrix(np.array([d.box]), np.array(same)).max() >= 0.5
-            frame(ax, b, w, h, BLUE if ok else RED, pad=w * 0.002, lw=1.7)
-        ax.set_title(title, fontsize=13, weight="bold", loc="left")
-        ax.axis("off")
-    fig.text(0.126, 0.05, "Xanh: báo đúng.  Đỏ: báo sai loại, hoặc khung khớp chưa đủ (IoU dưới 0,5).  Đen nét đứt: lỗi thật.", color=SOFT)
-    fig.savefig(out / "adaptation.jpg", pil_kwargs={"quality": 88})
     plt.close(fig)
 
 
@@ -242,56 +218,6 @@ def lineage_figure(res: dict, out: Path) -> None:
         plt.close(fig)
 
 
-def pipeline_figure(web: Path, out: Path) -> None:
-    """Sáu bước của quy trình, mỗi bước kèm hình lấy từ dữ liệu thật."""
-    data = json.loads((web / "data" / "samples.json").read_text())
-    res = json.loads((web / "data" / "results.json").read_text())
-    sample = lambda n: Image.open(web / "samples" / f"{n}.jpg").convert("RGB")
-
-    def square(im: Image.Image) -> Image.Image:
-        s = min(im.size)
-        return im.crop(((im.width - s) // 2, (im.height - s) // 2, (im.width + s) // 2, (im.height + s) // 2)).resize((360, 360), Image.LANCZOS)
-
-    quad = Image.new("RGB", (360, 360), "white")
-    for i, n in enumerate(("bo-thieu-lo", "can-canh-1", "nhi-phan-1", "ngoai-2")):
-        quad.paste(square(sample(n)).resize((177, 177), Image.LANCZOS), ((i % 2) * 183, (i // 2) * 183))
-    rep = data["repair"][0]
-    tilted = sample(rep["id"])
-    steps = [("Truy nguồn", "Bốn bộ dữ liệu,\nhai nguồn ảnh"), ("Sửa nhãn", "Khớp ảnh bằng SIFT,\nxoay khung theo"),
-             ("Chia theo bo", "Bo 05 và 12 chỉ\ndùng để kiểm tra"), ("Huấn luyện", "Năm mô hình\nYOLO11n"),
-             ("Đánh giá chéo", "Năm mô hình trên\nbốn loại ảnh"), ("Web demo", "ONNX chạy trong\ntrình duyệt")]
-    for suffix, t in THEMES.items():
-        fig, axes = plt.subplots(1, 6, figsize=(13, 3.3), gridspec_kw={"wspace": 0.16})
-        axes[0].imshow(quad)
-        axes[1].imshow(tilted)
-        for a, b in zip(rep["before"], rep["after"]):
-            frame(axes[1], a, *tilted.size, RED, pad=9, lw=1.3)
-            frame(axes[1], b, *tilted.size, BLUE, pad=9, lw=1.3)
-        axes[2].imshow(square(sample("bo-dut-mach")))
-        y = res["training"]["merged"]
-        axes[3].plot(range(1, len(y) + 1), y, color=t["good"], lw=2.6)
-        axes[3].plot(len(y), y[-1], "o", color=t["good"], ms=7)
-        axes[3].set(xlim=(0.5, len(y) + 0.5), ylim=(min(y) - 0.13, max(y) + 0.04))
-        axes[3].set_box_aspect(1)
-        axes[3].text(0.97, 0.06, "mAP@50 theo epoch", transform=axes[3].transAxes, ha="right", color=t["soft"], fontsize=9.5)
-        axes[4].imshow([[res["cross"][m][d]["ap50"] for d in DOMAINS] for m in MODELS], cmap=SEQ, vmin=0, vmax=1, aspect="auto")
-        axes[4].set_box_aspect(1)
-        im = sample("can-canh-1")
-        axes[5].imshow(im)
-        for d in Detector(web / "models" / "adapted.onnx")(im, 0.25, "closeup"):
-            b = dict(zip(("x1", "y1", "x2", "y2"), (d.box[0] / im.width, d.box[1] / im.height, d.box[2] / im.width, d.box[3] / im.height)))
-            frame(axes[5], b, *im.size, BLUE, pad=9, lw=1.8)
-        for ax, (title, note) in zip(axes, steps):
-            ax.set(xticks=[], yticks=[])
-            for e in ax.spines.values():
-                e.set(visible=ax is axes[3], color=t["soft"], linewidth=0.8)
-            ax.text(0, -0.07, title, transform=ax.transAxes, va="top", weight="bold", fontsize=13, color=t["ink"])
-            ax.text(0, -0.21, note, transform=ax.transAxes, va="top", fontsize=10.5, color=t["soft"], linespacing=1.3)
-            ax.patch.set_alpha(0)
-        fig.savefig(out / f"pipeline{suffix}.png", transparent=True, facecolor="none", dpi=150)
-        plt.close(fig)
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description="Vẽ hình cho README")
     ap.add_argument("--web", type=Path, default=Path("web"))
@@ -305,8 +231,6 @@ def main() -> None:
     ablation_figure(res, a.out)
     cross_figure(res, a.out)
     prediction_figure(a.web, a.out)
-    adaptation_figure(a.web, a.out)
-    pipeline_figure(a.web, a.out)
 
 
 if __name__ == "__main__":
