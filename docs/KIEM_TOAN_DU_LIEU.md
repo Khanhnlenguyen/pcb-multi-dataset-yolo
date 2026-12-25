@@ -6,7 +6,7 @@ Bài giữa kỳ ghi nhận ba điều khó hiểu:
 - HRIPCB-3 dừng ở 0,57–0,59 với recall khoảng 0,49–0,51, dù dùng mô hình nào.
 - Trên bộ gộp, đường Precision–Recall của YOLOv8m và YOLO26m đều giữ precision gần 1 rồi rơi thẳng ở cùng một chỗ, quanh recall 0,75–0,80.
 
-Báo cáo giải thích bằng "domain shift". Cách giải thích đó không ổn, vì ở hai trường hợp đầu, ảnh huấn luyện và ảnh kiểm tra cùng một nguồn. Tài liệu này trình bày nguyên nhân thật và cách kiểm chứng.
+Báo cáo nộp tháng 4/2026 giải thích bằng "domain shift" (đã sửa trong [bản đính chính](../report/Nhom8_BaoCaoGiuaKy.pdf)). Cách giải thích đó không ổn, vì ở hai trường hợp đầu, ảnh huấn luyện và ảnh kiểm tra cùng một nguồn. Tài liệu này trình bày nguyên nhân thật và cách kiểm chứng.
 
 ## 1. Nhãn nằm sai chỗ
 

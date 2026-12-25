@@ -9,6 +9,7 @@
 ![Ultralytics](https://img.shields.io/badge/Ultralytics-YOLO11n-0B23A9)
 ![ONNX](https://img.shields.io/badge/ONNX_Runtime-Web-005CED?logo=onnx&logoColor=white)
 ![Tests](https://img.shields.io/badge/Ki%E1%BB%83m_th%E1%BB%AD-60_%C4%91%E1%BA%A1t-2EA44F)
+[![Giấy phép AGPL-3.0](https://img.shields.io/badge/Gi%E1%BA%A5y_ph%C3%A9p-AGPL--3.0-6E40C9)](LICENSE)
 
 [**Mở web demo**](https://pcb-multi-dataset.netlify.app) · [Cách làm](#cách-làm) · [Kết quả](#kết-quả) · [Kiểm toán dữ liệu](docs/KIEM_TOAN_DU_LIEU.md) · [Chạy lại](#chạy-lại) · [Bài giữa kỳ](docs/BAI_GIUA_KY.md)
 
@@ -283,8 +284,9 @@ Mọi mô hình là YOLO11n (2,6 triệu tham số), ảnh vào 320 px. Lỗi PC
 ├── docs/               # kiểm toán dữ liệu, thẻ mô hình, bài giữa kỳ
 ├── notebooks/          # notebook gốc của bài giữa kỳ
 ├── results/            # log và biểu đồ gốc, kết quả kiểm toán
-├── report/             # báo cáo giữa kỳ (PDF, DOCX)
-└── requirements.txt    # thư viện cho các notebook giữa kỳ
+├── report/             # báo cáo giữa kỳ, bản đính chính 12/2026 (PDF, DOCX)
+├── requirements.txt    # thư viện cho các notebook giữa kỳ
+└── LICENSE             # AGPL-3.0
 ```
 
 ## Hạn chế
@@ -302,7 +304,13 @@ Nhóm 8, lớp DHKHMT19A, Khoa Công nghệ Thông tin, Trường Đại học C
 
 ## Dữ liệu và giấy phép
 
-Ảnh thuộc về tác giả từng bộ dữ liệu, xem [`data/README.md`](data/README.md). Ultralytics YOLO dùng giấy phép AGPL-3.0, áp dụng cho cả trọng số huấn luyện từ đó. ONNX Runtime Web dùng giấy phép MIT, phông Archivo dùng SIL OFL 1.1.
+Mã nguồn và trọng số mô hình phát hành theo [AGPL-3.0](LICENSE), cùng giấy phép với Ultralytics YOLO mà dự án dựa vào. Bạn được dùng, sửa và chia sẻ lại, miễn là giữ nguyên giấy phép này và công bố mã nguồn bản bạn đã sửa, kể cả khi chỉ chạy nó thành dịch vụ web.
+
+Giấy phép trên không áp dụng cho phần của người khác:
+
+- Ảnh thuộc về tác giả từng bộ dữ liệu, xem [`data/README.md`](data/README.md).
+- ONNX Runtime Web dùng giấy phép MIT.
+- Phông Archivo dùng SIL OFL 1.1.
 
 1. W. Huang, P. Wei, "A PCB Dataset for Defects Detection and Classification", [arXiv:1901.08204](https://arxiv.org/abs/1901.08204), 2019 (HRIPCB).
 2. S. Tang, F. He, X. Huang, J. Yang, "Online PCB Defect Detector On A New PCB Defect Dataset", [arXiv:1902.06197](https://arxiv.org/abs/1902.06197), 2019 (DeepPCB).

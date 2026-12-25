@@ -1,6 +1,6 @@
 # Bài giữa kỳ (04/2026)
 
-> Đây là README của phiên bản đã nộp, giữ lại để đối chiếu. Phiên bản sau phát hiện nhãn của HRIPCB và PKU bị lệch và các bộ dữ liệu trùng nguồn, nên vài nhận định dưới đây (nhất là về "domain shift" và bộ PKU) không còn đúng. Xem [kiểm toán dữ liệu](KIEM_TOAN_DU_LIEU.md) và [README hiện tại](../README.md).
+> Đây là README của phiên bản đã nộp, giữ lại để đối chiếu. Phiên bản sau phát hiện nhãn của HRIPCB và PKU bị lệch và các bộ dữ liệu trùng nguồn, nên vài nhận định dưới đây (nhất là về "domain shift" và bộ PKU) không còn đúng. [Báo cáo](../report/Nhom8_BaoCaoGiuaKy.pdf) đã được đính chính những chỗ này. Xem [kiểm toán dữ liệu](KIEM_TOAN_DU_LIEU.md) và [README hiện tại](../README.md).
 
 ## 📖 Giới thiệu
 

@@ -8,6 +8,7 @@ version = "3.0.0"
 description = "Nhận dạng lỗi PCB trên dữ liệu đa nguồn: truy nguồn, sửa nhãn, huấn luyện và đánh giá chéo"
 readme = "README.md"
 requires-python = ">=3.10"
+license = { text = "AGPL-3.0" }
 dependencies = ["numpy", "pillow", "onnxruntime"]
 
 [project.optional-dependencies]
