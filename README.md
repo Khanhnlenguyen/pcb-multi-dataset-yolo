@@ -8,7 +8,7 @@
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![Ultralytics](https://img.shields.io/badge/Ultralytics-YOLO11n-0B23A9)
 ![ONNX](https://img.shields.io/badge/ONNX_Runtime-Web-005CED?logo=onnx&logoColor=white)
-![Tests](https://img.shields.io/badge/Ki%E1%BB%83m_th%E1%BB%AD-63_%C4%91%E1%BA%A1t-2EA44F)
+![Tests](https://img.shields.io/badge/Ki%E1%BB%83m_th%E1%BB%AD-60_%C4%91%E1%BA%A1t-2EA44F)
 [![Giấy phép AGPL-3.0](https://img.shields.io/badge/Gi%E1%BA%A5y_ph%C3%A9p-AGPL--3.0-6E40C9)](LICENSE)
 
 [**Mở web demo**](https://khanhnlenguyen.github.io/pcb-multi-dataset-yolo/web/) · [Cách làm](#cách-làm) · [Kết quả](#kết-quả) · [Kiểm toán dữ liệu](docs/KIEM_TOAN_DU_LIEU.md) · [Chạy lại](#chạy-lại) · [Bài giữa kỳ](docs/BAI_GIUA_KY.md)
@@ -21,12 +21,11 @@ Dự án phát hiện và phân loại sáu loại lỗi trên ảnh bo mạch i
 
 ## Cách làm
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/method-dark.svg">
-  <img src="docs/figures/method.svg" alt="Sáu bước: gộp bốn bộ dữ liệu, sửa nhãn lệch, chia theo bo mạch, cắt ô 320 pixel, huấn luyện YOLO11n, gộp ô và chỉ ra lỗi" width="100%">
-</picture>
+![Sáu bước: gộp bốn bộ dữ liệu, sửa nhãn lệch, chia theo bo mạch, cắt ô 320 pixel, chạy YOLO11n, gộp ô và chỉ ra lỗi](docs/figures/pipeline.jpg)
 
-Mọi hình trong sơ đồ lấy từ dữ liệu và mô hình của dự án: khung đỏ là nhãn gốc đã tải về, ba lớp xanh là phản ứng của mạng với đúng ô ảnh bên dưới, cột đỏ là kết quả mô hình trả ra.
+Bước 2: khung đỏ là nhãn tải về, khung xanh là nhãn đã sửa. Bước 3: màu viền cho biết bo đó thuộc tập train, valid hay test. Bước 5: bản đồ đặc trưng bên trong mạng khi nhìn một ô ảnh.
+
+Ngoài ảnh chụp trang web, các biểu đồ và ảnh kết quả trong README do [`notebooks/ket_qua.ipynb`](notebooks/ket_qua.ipynb) vẽ ra khi chạy thật trên dữ liệu và mô hình của dự án. Mở notebook là thấy mã và kết quả của từng ô.
 
 ## Sáu loại lỗi, bốn loại ảnh
 
@@ -34,26 +33,35 @@ Mọi hình trong sơ đồ lấy từ dữ liệu và mô hình của dự án:
 
 Cùng một loại lỗi nhưng trông rất khác nhau trên bốn loại ảnh. Đây là lý do mô hình học ở bộ này thường trượt ở bộ kia.
 
+![Số ảnh gốc của từng bộ dữ liệu và số lỗi theo từng loại](docs/figures/dataset.png)
+
+Biểu đồ chỉ đếm ảnh gốc, không tính 2.505 ảnh nhóm đã nhân thêm cho DeepPCB-5 ở bài giữa kỳ.
+
 ## Ba phát hiện
 
 ![Nhãn gốc lệch khỏi lỗi, nhãn đã sửa nằm đúng chỗ](docs/figures/label_repair.jpg)
+
+Khung đỏ là nhãn tải về, khung xanh là nhãn đã sửa.
 
 1. **Nhãn nằm sai chỗ.** 91% ảnh của PKU_Dataset và 44% ảnh của HRIPCB-3 có khung lệch khỏi lỗi: ảnh bị xoay mà nhãn không xoay theo. 22% khung trong tập validation cũ bị như vậy, nên các dự đoán đúng chỉ có thể đạt recall tối đa 78%. YOLO26m đã đạt 73,4%.
 2. **Bốn bộ dữ liệu chỉ có hai nguồn ảnh.** HRIPCB-3, PKU_Dataset và PCB-Defect-Detection-2 cùng lấy từ 693 tấm ảnh của mười bo mạch. Chia tập ngẫu nhiên khiến 89% ảnh validation có ảnh cùng gốc trong tập huấn luyện.
 3. **Mô hình chỉ dùng được trên loại ảnh nó từng học.** Học từ ảnh cả bo rồi thử trên ảnh đen trắng, mAP@50 gần bằng 0. Trên bo nền vàng của một bộ dữ liệu ngoài, cả bốn mô hình đầu đều trượt. Học thêm từ 161 ảnh của loại bo đó đưa mAP@50 từ 0,00 lên 0,61.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/lineage-dark.svg">
-  <img src="docs/figures/lineage.svg" alt="Dòng ảnh từ hai nguồn gốc qua bốn bộ dữ liệu, phần đỏ là ảnh có nhãn lệch" width="100%">
-</picture>
+![Tỉ lệ ảnh có nhãn lệch, và tỉ lệ ảnh valid/test có bản trùng trong tập train](docs/figures/data_problems.png)
 
-Ảnh nào mô hình thấy giống nhau thì nằm gần nhau trong hình dưới. 600 ảnh tách thành bốn đảo riêng, đúng theo bốn loại ảnh:
+![Số ảnh so với số ảnh chụp thật sự, và số ảnh chụp chung giữa từng cặp bộ dữ liệu](docs/figures/origin.png)
 
-![600 ảnh xếp theo cách mô hình nhìn chúng](docs/figures/datamap.jpg)
+Ảnh nào mô hình thấy giống nhau thì nằm gần nhau trong hình dưới. 600 ảnh tách thành từng cụm riêng theo bốn loại ảnh:
+
+<img src="docs/figures/tsne.png" alt="t-SNE đặc trưng của 600 ảnh, tô màu theo loại ảnh" width="640">
 
 Cách kiểm chứng từng điều nằm trong [báo cáo kiểm toán dữ liệu](docs/KIEM_TOAN_DU_LIEU.md).
 
 ## Kết quả
+
+Sáu mô hình được chấm trên bốn loại ảnh. Ảnh chụp màn hình notebook sau khi chạy phần này:
+
+![Ảnh chụp JupyterLab: ô mã chấm điểm và 24 dòng kết quả in ra](docs/figures/notebook_danh_gia.png)
 
 ### Sửa nhãn
 
@@ -72,11 +80,13 @@ Recall gần gấp đôi, còn precision ở ngưỡng 25% lại giảm: mô hì
 
 Mỗi hàng là một mô hình, mỗi cột là một loại ảnh kiểm tra. Bo dùng để kiểm tra không xuất hiện lúc học. Cột cuối là bo nền vàng của PCB_Defect_Mendeley, loại bo mà ba bộ kia không có.
 
-![Ma trận đánh giá chéo](docs/figures/cross_matrix.png)
+<img src="docs/figures/cross_matrix.png" alt="mAP50 của sáu mô hình trên bốn loại ảnh" width="640">
 
 So với từng mô hình chuyên, mô hình học cả ba loại ảnh thua 0,03 trên ảnh cả bo, thua 0,05 trên ảnh cận cảnh và hơn 0,04 trên ảnh đen trắng.
 
 ![Dự đoán của mô hình trên bốn loại ảnh](docs/figures/predictions.jpg)
+
+Khung đỏ là dự đoán của mô hình `final`, khung xanh nét đứt là lỗi thật.
 
 ### Gặp loại bo lạ
 
@@ -86,9 +96,9 @@ Cho mô hình đó học thêm 6 epoch, gồm 161 ảnh bo vàng (cắt thành 1
 
 Lớp đồng dư vẫn rất yếu, chỉ đạt 0,11. Mô hình cuối bên dưới nâng lớp này lên 0,65.
 
-![Sáu mô hình cùng soi một bo nền vàng](docs/figures/web_six.jpg)
+![Sáu mô hình cùng soi một bo nền vàng](docs/figures/six_models.jpg)
 
-Khung xanh là báo đúng, đỏ là báo nhầm, nét đứt là lỗi bị bỏ sót.
+Khung xanh nét đứt không có khung đỏ bao quanh là lỗi bị bỏ sót.
 
 ### Bản cuối
 
@@ -99,10 +109,7 @@ Mô hình `final` học từ cả bốn loại ảnh, khoảng 2 giờ trên 2 n
 - **Nối khung và ngưỡng riêng.** Lỗi bị hai ô quét cắt đôi được nối lại; mỗi loại lỗi có ngưỡng riêng, chọn trên tập valid.
 - **Soi kỹ.** Nhìn ảnh ở bốn chiều lật rồi bỏ phiếu, chậm gấp bốn.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/inference-dark.svg">
-  <img src="docs/figures/inference.svg" alt="Quét ô chồng nhau, nối lỗi bị cắt đôi, nhìn bốn chiều rồi bỏ phiếu" width="100%">
-</picture>
+![Các ô chồng nhau trên ảnh bo, kết quả quét một lần và kết quả soi kỹ bốn chiều](docs/figures/sliding_window.jpg)
 
 | mAP@50 trên | Bản trước (`adapted`) | `final` | `final`, soi kỹ |
 |---|:--:|:--:|:--:|
@@ -123,18 +130,28 @@ Khi dùng như trên web, tức là soi nguyên 240 tấm ảnh cả bo có 1.12
 | `final`, ngưỡng riêng | 83% | 81% | 0,786 |
 | `final`, soi kỹ | 86% | 84% | 0,843 |
 
-**Loại lỗi nào còn yếu?** mAP@50 ở chế độ soi kỹ:
+**Loại lỗi nào còn yếu?**
 
-<img src="docs/figures/classes.png" alt="mAP@50 từng loại lỗi trên bốn loại ảnh" width="640">
+![mAP@50 của mô hình cuối trên bốn loại ảnh, và mAP@50 từng loại lỗi](docs/figures/final_model.png)
 
-Hai ô nhạt nhất là hai điểm yếu rõ nhất: đồng dư trên ảnh cả bo và chập mạch trên ảnh cận cảnh. Nguyên nhân có trong phần [Hạn chế](#hạn-chế).
+Trong bảng bên phải, hai ô nhạt nhất là hai điểm yếu rõ nhất: đồng dư trên ảnh cả bo và chập mạch trên ảnh cận cảnh. Nguyên nhân có trong phần [Hạn chế](#hạn-chế).
 
 <details>
 <summary><b>Quá trình học của sáu mô hình</b></summary>
 
-![mAP@50 trên tập valid theo từng epoch](docs/figures/training.png)
+![mAP50 trên tập valid và box loss trên tập train theo từng epoch](docs/figures/training.png)
 
-mAP@50 trên tập valid của từng mô hình. Mỗi mô hình có tập valid riêng nên chỉ xem được đà học, không so độ cao giữa các ô. Ba mô hình sau học tiếp từ mô hình trước nên bắt đầu ở mức cao.
+Mỗi mô hình có tập valid riêng nên chỉ xem được đà học, không so độ cao giữa các đường. Ba mô hình sau học tiếp từ mô hình trước nên bắt đầu ở mức cao.
+
+Log của riêng mô hình `final`, mở trong notebook, và biểu đồ tương ứng:
+
+![Ảnh chụp JupyterLab: bảng log huấn luyện của mô hình final](docs/figures/notebook_log.png)
+
+![Loss và chỉ số theo epoch của mô hình final](docs/figures/final_results.png)
+
+Một batch lúc huấn luyện, do Ultralytics lưu lại:
+
+<img src="docs/figures/train_batch0.jpg" alt="Batch huấn luyện đầu tiên của mô hình final" width="560">
 
 </details>
 
@@ -151,6 +168,21 @@ mAP@50 trên từng loại ảnh kiểm tra:
 | `short` | 0,848 | 0,491 | 0,750 | 0,946 |
 | `spur` | 0,810 | 0,882 | 0,719 | 0,822 |
 | `spurious_copper` | 0,338 | 0,913 | 0,855 | 0,522 |
+
+</details>
+
+<details>
+<summary><b>Đường Precision–Recall, ma trận nhầm lẫn và ngưỡng của mô hình <code>final</code></b></summary>
+
+Gộp cả 3.056 ảnh kiểm tra của bốn loại, quét nhanh.
+
+![Đường Precision-Recall của từng loại lỗi](docs/figures/pr_curve.png)
+
+![Ma trận nhầm lẫn](docs/figures/confusion_matrix.png)
+
+Mô hình ít nhầm loại lỗi này với loại khác. Báo nhầm (cột `background`) nhiều nhất là đồng dư.
+
+![Precision, recall và F1 theo ngưỡng tin cậy](docs/figures/threshold.png)
 
 </details>
 
@@ -229,8 +261,7 @@ python -m pcbyolo.dataset --raw PCB_DATASET_YOLO --fixed data/fixed --out data/c
 python -m pcbyolo.report  --raw PCB_DATASET_YOLO --fixed data/fixed --audit results/audit.json   # xuất ONNX, hiệu chỉnh, đánh giá
 python -m pcbyolo.golden_pairs --raw PCB_DATASET_YOLO && node tools/golden_eval.mjs data/golden  # đo cách so với bo chuẩn
 python -m pcbyolo.golden_fusion                                                         # kiểm tra chéo với mô hình
-python -m pcbyolo.figures && python -m pcbyolo.showcase                                 # biểu đồ và hình minh họa
-python -m pcbyolo.diagram --raw PCB_DATASET_YOLO                                        # hai sơ đồ phối cảnh
+jupyter nbconvert --to notebook --execute --inplace notebooks/ket_qua.ipynb             # chấm lại và vẽ mọi biểu đồ
 ```
 
 Mô hình `merged` được khởi tạo từ `boards`, `adapted` từ `merged`, `final` từ `adapted`: thêm `--weights runs/<tên>/weights/best.pt`. Số epoch từng mô hình có trong bảng bên dưới. Có GPU thì nên thử `--weights yolo26m.pt --imgsz 640`. Các mô hình trong repo được huấn luyện trên 2 nhân CPU.
@@ -256,6 +287,10 @@ npm install --no-save onnxruntime-web && node --test tests/*.test.mjs
 
 Mọi mô hình là YOLO11n (2,6 triệu tham số), ảnh vào 320 px. Lỗi PCB rất nhỏ so với cả bo, nên ảnh cả bo được quét bằng các ô chồng nhau rồi gộp lại. Chi tiết trong [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
 
+<img src="docs/figures/box_size.png" alt="Phân bố kích thước khung lỗi so với cạnh ảnh ở bốn bộ dữ liệu" width="640">
+
+Ở HRIPCB-3 và PKU_Dataset, hơn một nửa số lỗi có cạnh chưa tới 3% cạnh ảnh.
+
 ## Cấu trúc
 
 ```text
@@ -273,10 +308,6 @@ Mọi mô hình là YOLO11n (2,6 triệu tham số), ảnh vào 320 px. Lỗi PC
 │   ├── golden_pairs.py # dữ liệu đo cách so với bo chuẩn
 │   ├── datamap.py      # bản đồ 600 ảnh
 │   ├── golden_fusion.py  # kiểm tra chéo mô hình với bo chuẩn
-│   ├── figures.py      # biểu đồ kết quả
-│   ├── showcase.py     # hình minh họa
-│   ├── isometric.py    # bộ vẽ phối cảnh, xuất SVG
-│   ├── diagram.py      # sơ đồ phương pháp và sơ đồ soi bo
 │   └── webassets.py    # ảnh mẫu cho web
 ├── web/                # web demo và 6 mô hình ONNX; golden.mjs là phần so với bo chuẩn
 ├── weights/            # trọng số PyTorch
@@ -284,7 +315,7 @@ Mọi mô hình là YOLO11n (2,6 triệu tham số), ảnh vào 320 px. Lỗi PC
 ├── tools/              # đo cách so với bo chuẩn bằng Node
 ├── data/               # hướng dẫn tải dữ liệu, nhãn đã sửa
 ├── docs/               # kiểm toán dữ liệu, thẻ mô hình, bài giữa kỳ
-├── notebooks/          # notebook gốc của bài giữa kỳ
+├── notebooks/          # ket_qua.ipynb: chấm điểm và vẽ biểu đồ; còn lại là notebook của bài giữa kỳ
 ├── results/            # log và biểu đồ gốc, kết quả kiểm toán
 ├── report/             # báo cáo giữa kỳ, bản đính chính 12/2026 (PDF, DOCX)
 ├── requirements.txt    # thư viện cho các notebook giữa kỳ

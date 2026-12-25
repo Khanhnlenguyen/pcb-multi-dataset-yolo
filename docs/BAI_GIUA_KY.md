@@ -23,10 +23,11 @@ Nhóm gộp bốn bộ dữ liệu công khai, chuẩn hóa về cùng 6 lớp, 
 
 ## 🔄 Quy trình
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/pcb-multi-dataflow-dark.svg">
-  <img src="../assets/pcb-multi-dataflow.svg" alt="Quy trình của bài giữa kỳ: từ bốn bộ dữ liệu đến ba mô hình">
-</picture>
+1. Tải bốn bộ dữ liệu từ Roboflow, đưa nhãn về cùng 6 lớp.
+2. Làm sạch và cân bằng: bỏ 381 ảnh nhãn rỗng của PCB-Defect-Detection-2, nhân bản và tăng cường DeepPCB-5.
+3. Gộp thành một bộ 15.694 ảnh, chia ngẫu nhiên thành train, validation và test.
+4. Huấn luyện YOLOv8m, YOLO11x và YOLO26m trên bộ gộp; huấn luyện thêm YOLOv8m và YOLO26m trên từng bộ riêng.
+5. So sánh ba mô hình trên tập validation, xem kết quả theo từng lớp và từng bộ.
 
 ## 📊 Kết quả
 

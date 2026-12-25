@@ -48,12 +48,9 @@ Trần tính được khớp với cả ba kết quả. Mô hình giữa kỳ kh
 
 ## 3. Bốn bộ dữ liệu chỉ có hai nguồn ảnh
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/lineage-dark.svg">
-  <img src="figures/lineage.svg" alt="Dòng ảnh từ hai nguồn gốc qua bốn bộ dữ liệu tới bộ gộp">
-</picture>
+![Số ảnh so với số ảnh chụp thật sự, và số ảnh chụp chung giữa từng cặp bộ dữ liệu](figures/origin.png)
 
-Số ảnh trong hình tính theo bộ gộp cũ: PCB-Defect-Detection-2 đã bỏ ảnh không có nhãn, DeepPCB-5 đã được nhân bản và tăng cường từ 3.600 lên 6.105 ảnh.
+PCB-Defect-Detection-2 đã bỏ ảnh không có nhãn. DeepPCB-5 chỉ đếm 3.600 ảnh gốc; trong bộ gộp cũ, nhóm đã nhân bản và tăng cường lên 6.105 ảnh. Hình do [`notebooks/ket_qua.ipynb`](../notebooks/ket_qua.ipynb) vẽ.
 
 - **HRIPCB-3 và PKU_Dataset** có đúng cùng 693 tên ảnh gốc.
 - **PCB-Defect-Detection-2** đánh số ảnh riêng, nhưng số ảnh lớn nhất của sáu lớp là 115, 115, 116, 116, 115, 116, trùng khít số ảnh từng lớp của HRIPCB. Xếp tương ứng theo thứ tự rồi so tọa độ, 4.836 trên 4.877 ảnh có nhãn (99,2%) đặt lỗi đúng vị trí trên bo HRIPCB tương ứng, sai số dưới 1% kích thước bo, sau khi tính đến các bản lật và xoay. Đây là ảnh cắt 640×640 từ bản độ phân giải gốc.
