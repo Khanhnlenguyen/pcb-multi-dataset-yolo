@@ -311,6 +311,7 @@ Mọi mô hình là YOLO11n (2,6 triệu tham số), ảnh vào 320 px. Lỗi PC
 │   └── webassets.py    # ảnh mẫu cho web
 ├── web/                # web demo và 6 mô hình ONNX; golden.mjs là phần so với bo chuẩn
 ├── weights/            # trọng số PyTorch
+├── runs/               # log huấn luyện từng epoch của bảy mô hình
 ├── tests/              # kiểm thử Python và JavaScript
 ├── tools/              # đo cách so với bo chuẩn bằng Node
 ├── data/               # hướng dẫn tải dữ liệu, nhãn đã sửa

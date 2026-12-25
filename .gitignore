@@ -14,7 +14,10 @@ data/golden/
 *.onnx
 !weights/*.pt
 !web/models/*.onnx
-runs/
+runs/**
+!runs/*/
+!runs/*/results.csv
+!runs/final/train_batch0.jpg
 
 # Khóa bí mật
 .env
