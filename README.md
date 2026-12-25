@@ -4,18 +4,18 @@
 
 **Tìm lỗi bo mạch in ngay trong trình duyệt, và câu chuyện về lỗi nhãn đã giữ chân ba thế hệ YOLO**
 
-[![Web demo](https://img.shields.io/badge/Web_demo-pcb--multi--dataset.netlify.app-1c3f9f)](https://pcb-multi-dataset.netlify.app)
+[![Web demo](https://img.shields.io/badge/Web_demo-m%E1%BB%9F_ngay-1c3f9f)](https://khanhnlenguyen.github.io/pcb-multi-dataset-yolo/web/)
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![Ultralytics](https://img.shields.io/badge/Ultralytics-YOLO11n-0B23A9)
 ![ONNX](https://img.shields.io/badge/ONNX_Runtime-Web-005CED?logo=onnx&logoColor=white)
-![Tests](https://img.shields.io/badge/Ki%E1%BB%83m_th%E1%BB%AD-60_%C4%91%E1%BA%A1t-2EA44F)
+![Tests](https://img.shields.io/badge/Ki%E1%BB%83m_th%E1%BB%AD-63_%C4%91%E1%BA%A1t-2EA44F)
 [![Giấy phép AGPL-3.0](https://img.shields.io/badge/Gi%E1%BA%A5y_ph%C3%A9p-AGPL--3.0-6E40C9)](LICENSE)
 
-[**Mở web demo**](https://pcb-multi-dataset.netlify.app) · [Cách làm](#cách-làm) · [Kết quả](#kết-quả) · [Kiểm toán dữ liệu](docs/KIEM_TOAN_DU_LIEU.md) · [Chạy lại](#chạy-lại) · [Bài giữa kỳ](docs/BAI_GIUA_KY.md)
+[**Mở web demo**](https://khanhnlenguyen.github.io/pcb-multi-dataset-yolo/web/) · [Cách làm](#cách-làm) · [Kết quả](#kết-quả) · [Kiểm toán dữ liệu](docs/KIEM_TOAN_DU_LIEU.md) · [Chạy lại](#chạy-lại) · [Bài giữa kỳ](docs/BAI_GIUA_KY.md)
 
 </div>
 
-[![Bàn kiểm tra trên web: quét bo mạch, phóng tới từng lỗi, so với bo chuẩn](docs/figures/demo.webp)](https://pcb-multi-dataset.netlify.app)
+[![Bàn kiểm tra trên web: quét bo mạch, phóng tới từng lỗi, so với bo chuẩn](docs/figures/demo.webp)](https://khanhnlenguyen.github.io/pcb-multi-dataset-yolo/web/)
 
 Dự án phát hiện và phân loại sáu loại lỗi trên ảnh bo mạch in (PCB). Bài giữa kỳ môn Học sâu đã gộp bốn bộ dữ liệu, huấn luyện YOLOv8m, YOLO11x và YOLO26m, và dừng ở mAP@50 = 0,80. Phiên bản này tìm ra vì sao, sửa nguyên nhân, rồi đưa kết quả lên web.
 
@@ -173,7 +173,7 @@ Trên bo vàng, mỗi ảnh là một tấm bo thật ăn mòn hơi khác nhau. 
 
 ## Web demo
 
-**https://pcb-multi-dataset.netlify.app**
+**https://khanhnlenguyen.github.io/pcb-multi-dataset-yolo/web/**
 
 | Chế độ | Làm được gì |
 |---|---|
@@ -196,6 +196,8 @@ Bên dưới bàn kiểm tra là câu chuyện dữ liệu: xoay bo để thấy
 Mọi thứ chạy trong trình duyệt bằng ONNX Runtime Web, ảnh không gửi đi đâu. Mở một lần rồi thì dùng được cả khi mất mạng.
 
 Chạy trên máy: `python -m http.server -d web 8000`, rồi mở http://localhost:8000.
+
+Trang đặt trên GitHub Pages và tự cập nhật mỗi khi nhánh `main` thay đổi.
 
 ## Chạy lại
 
@@ -286,6 +288,7 @@ Mọi mô hình là YOLO11n (2,6 triệu tham số), ảnh vào 320 px. Lỗi PC
 ├── results/            # log và biểu đồ gốc, kết quả kiểm toán
 ├── report/             # báo cáo giữa kỳ, bản đính chính 12/2026 (PDF, DOCX)
 ├── requirements.txt    # thư viện cho các notebook giữa kỳ
+├── index.html          # chuyển thẳng tới web demo trên GitHub Pages
 └── LICENSE             # AGPL-3.0
 ```
 
