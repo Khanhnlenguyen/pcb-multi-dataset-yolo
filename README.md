@@ -335,7 +335,7 @@ Mọi mô hình là YOLO11n (2,6 triệu tham số), ảnh vào 320 px. Lỗi PC
 
 ## Nhóm thực hiện
 
-Nhóm 8, lớp DHKHMT19A, Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp TP. Hồ Chí Minh (IUH): Huỳnh Quốc Anh, Trần Quang Hưng, Nguyễn Lê Nguyên Khánh. Giảng viên hướng dẫn: TS. Đặng Thị Phúc.
+Nhóm 8, lớp DHKHMT19A, Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp TP. Hồ Chí Minh (IUH): Nguyễn Lê Nguyên Khánh, Huỳnh Quốc Anh, Trần Quang Hưng. Giảng viên hướng dẫn: TS. Đặng Thị Phúc.
 
 ## Dữ liệu và giấy phép
 
